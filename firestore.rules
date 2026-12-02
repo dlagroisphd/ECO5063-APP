@@ -1,0 +1,24 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function signed(){return request.auth != null;}
+  function admin(){return signed() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));}
+  function student(){return signed() && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
+  function memberPath(){return /databases/$(database)/documents/members/$(request.auth.uid);}
+  function teamPath(id){return /databases/$(database)/documents/teams/$(id);}
+  function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; return int(n/3)+(int(id)<=n%3?1:0);}
+  match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
+  match /allowed/{uid}{allow get: if signed() && request.auth.uid==uid;}
+  match /settings/current {allow read: if admin() || student(); allow write: if admin();}
+  match /members/{uid}{
+   allow read: if admin() || (student() && request.auth.uid==uid);
+   allow create: if student() && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team in ['1','2','3'] && getAfter(teamPath(request.resource.data.team)).data.count==get(teamPath(request.resource.data.team)).data.count+1;
+   allow update,delete: if admin();
+  }
+  match /teams/{id}{
+   allow read: if admin() || student();
+   allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id));
+   allow create,delete: if admin();
+  }
+ }
+}
