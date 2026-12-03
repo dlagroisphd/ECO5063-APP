@@ -2,29 +2,33 @@ import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {doc,onSnapshot,runTransaction,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 let busy=false;
+let metadata={}; let loadedResources={};
 let stops=[],member=null,config=null,team=null,allowed=false;
-function render(){ $('registration').hidden=!allowed||!!member; $('dashboard').hidden=!allowed||!member; if(member){$('identity').textContent=member.name;$('assignment').textContent=`Équipe ${member.team} — Panneau ${(Number(config?.session||1)-1)*3+Number(member.team)}`;$('budget').textContent=`Crédits documentaires : ${team?.credits??'…'}/3`;renderArchives();}}
+function render(){ $('registration').hidden=!allowed||!!member; $('joinForm').querySelector('button').disabled=config?.teamsLocked===true; $('dashboard').hidden=!allowed||!member; if(member){$('identity').textContent=member.name;$('assignment').textContent=`Équipe ${member.team} — Panneau ${(Number(config?.session||1)-1)*3+Number(member.team)}`;$('budget').textContent=`Crédits documentaires : ${team?.credits??'…'}/3`;renderArchives();}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{const code=$('code').value.trim().toUpperCase();if(!/^ASTRO-(0[1-9]|1[0-2])$/.test(code))throw Error('Code de test inconnu');await signInWithEmailAndPassword(auth,code.toLowerCase()+'@example.invalid',code+'-test');status('');}catch(e){fail(e)}};
 $('logout').onclick=()=>signOut(auth).catch(fail);
-onAuthStateChanged(auth,u=>{stops.forEach(f=>f());stops=[];member=null;team=null;allowed=false;$('login').hidden=!!u;$('logout').hidden=!u;render();if(!u)return;let teamStop=()=>{};stops.push(()=>teamStop());stops.push(onSnapshot(doc(db,'allowed',u.uid),s=>{allowed=s.exists();render();if(!allowed)status('Compte non autorisé.');},fail));stops.push(onSnapshot(doc(db,'settings','current'),s=>{config=s.data();render()},fail));stops.push(onSnapshot(doc(db,'members',u.uid),s=>{member=s.data()||null;teamStop();team=null;if(member)teamStop=onSnapshot(doc(db,'teams',member.team),t=>{team=t.data();render()},fail);render()},fail));});
-$('joinForm').onsubmit=async e=>{e.preventDefault();try{const uid=auth.currentUser.uid,name=$('name').value.trim(),id=$('team').value;if(!name)throw Error('Nom requis');await runTransaction(db,async tx=>{const m=doc(db,'members',uid),t=doc(db,'teams',id),c=doc(db,'settings','current');const [ms,ts,cs]=await Promise.all([tx.get(m),tx.get(t),tx.get(c)]);if(ms.exists())throw Error('Déjà inscrit');const data=ts.data(),total=cs.data().total,cap=Math.floor(total/3)+(Number(id)<=total%3?1:0);if(data.count>=cap)throw Error('Équipe complète');tx.set(m,{name,team:id});tx.update(t,{count:data.count+1});});status('Inscription enregistrée.')}catch(e){fail(e)}};
+onAuthStateChanged(auth,u=>{stops.forEach(f=>f());stops=[];member=null;team=null;allowed=false;metadata={};loadedResources={};$('login').hidden=!!u;$('logout').hidden=!u;render();if(!u)return;let teamStop=()=>{};stops.push(()=>teamStop());stops.push(onSnapshot(doc(db,'allowed',u.uid),s=>{allowed=s.exists();render();if(!allowed)status('Compte non autorisé.');},fail));stops.push(onSnapshot(doc(db,'settings','current'),s=>{config=s.data();render()},fail));stops.push(onSnapshot(doc(db,'members',u.uid),s=>{member=s.data()||null;teamStop();team=null;if(member)teamStop=onSnapshot(doc(db,'teams',member.team),t=>{team=t.data();render()},fail);render()},fail));});
+$('joinForm').onsubmit=async e=>{e.preventDefault();try{const uid=auth.currentUser.uid,name=$('name').value.trim(),id=$('team').value;if(!name)throw Error('Nom requis');await runTransaction(db,async tx=>{const m=doc(db,'members',uid),t=doc(db,'teams',id),c=doc(db,'settings','current');const [ms,ts,cs]=await Promise.all([tx.get(m),tx.get(t),tx.get(c)]);if(ms.exists())throw Error('Déjà inscrit');if(cs.data().teamsLocked===true)throw Error('Composition des équipes verrouillée');const data=ts.data(),total=cs.data().total,cap=Math.floor(total/3)+(Number(id)<=total%3?1:0);if(data.count>=cap)throw Error('Équipe complète');tx.set(m,{name,team:id});tx.update(t,{count:data.count+1});});status('Inscription enregistrée.')}catch(e){fail(e)}};
 
 function renderArchives(){
  const root=$('archives');root.replaceChildren();
  if(!member || !team || !config)return;
+ const currentUid=auth.currentUser?.uid;
  const panel=(Number(config.session)-1)*3+Number(member.team);
- const heading=document.createElement('h2');heading.textContent='Archives du comité scientifique — test';root.append(heading);
+ const heading=document.createElement('h2');heading.textContent='Archives du comité scientifique';root.append(heading);
  const notice=document.createElement('p');notice.textContent=config.archivesOpen===true?'Nouvelles révélations autorisées.':'Nouvelles révélations verrouillées par le tuteur.';root.append(notice);
  for(let n=1;n<=3;n++){
   const key=`p${panel}a${n}`, revealed=(team.revealed||[]).includes(key);
   const box=document.createElement('div'), title=document.createElement('p'), button=document.createElement('button');
-  title.textContent=`Archive ${n} — Panneau ${panel}`;box.append(title);
+  title.textContent=`Archive ${n} — ${metadata[key]?.label||'Chargement…'}`;box.append(title);
+  if(metadata[key]){const d=document.createElement('p');d.textContent=metadata[key].description;box.append(d);}else if(!metadata[key]){metadata[key]={label:'Chargement…',description:''};getDoc(doc(db,'archiveMetadata',key)).then(s=>{if(auth.currentUser?.uid!==currentUid)return;metadata[key]=s.exists()?s.data():{label:'Non configurée'};renderArchives();}).catch(fail);}
+  if(revealed && loadedResources[key])appendResource(box,loadedResources[key]);
   button.textContent=revealed?'Consulter la ressource':'Révéler (1 crédit)';
   button.disabled=busy||(!revealed&&(team.credits<=0||config.archivesOpen!==true));
   button.onclick=()=>openArchive(key,revealed).catch(fail);box.append(button);root.append(box);
  }
  const previous=(team.revealed||[]).filter(k=>!k.startsWith(`p${panel}a`));
- if(previous.length){const h=document.createElement('h3');h.textContent='Archives déjà révélées';root.append(h);for(const key of previous){const b=document.createElement('button');b.textContent=key;b.disabled=busy;b.onclick=()=>openArchive(key,true).catch(fail);root.append(b);}}
+ if(previous.length){const h=document.createElement('h3');h.textContent='Archives déjà révélées';root.append(h);for(const key of previous){const b=document.createElement('button');b.textContent=key; if(loadedResources[key])appendResource(root,loadedResources[key]);b.disabled=busy;b.onclick=()=>openArchive(key,true).catch(fail);root.append(b);}}
 }
 async function openArchive(key,revealed){
  if(busy)return;
@@ -42,6 +46,8 @@ async function openArchive(key,revealed){
   tx.update(t,{credits:d.credits-1,revealed:[...list,key],lastEvent:{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()}});
   tx.set(doc(db,'teams',id,'history',key),{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()});
  });
- alert(`Ressource fictive ${key} — aucun lien scientifique réel dans cette version.`);status('Archive accessible à votre équipe.');
+ const snap=await getDoc(doc(db,'archiveResources',key));if(!snap.exists())throw Error('Ressource non configurée : '+key);loadedResources[key]=snap.data();status('Archive accessible à votre équipe.');
  }finally{busy=false;renderArchives();}
 }
+
+function appendResource(root,r){const box=document.createElement('div'),a=document.createElement('a'),d=document.createElement('p');a.textContent=r.title+' — '+r.source;const url=new URL(r.url);if(url.protocol!=='https:')return;a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';d.textContent=r.reading;box.append(a,d);root.append(box);}

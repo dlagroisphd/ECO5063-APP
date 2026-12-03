@@ -12,8 +12,8 @@ service cloud.firestore {
   match /settings/current {allow read: if admin() || student(); allow write: if admin();}
   match /members/{uid}{
    allow read: if admin() || (student() && request.auth.uid==uid);
-   allow create: if student() && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team in ['1','2','3'] && getAfter(teamPath(request.resource.data.team)).data.count==get(teamPath(request.resource.data.team)).data.count+1;
-   allow update,delete: if admin();
+   allow create: if student() && get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team in ['1','2','3'] && getAfter(teamPath(request.resource.data.team)).data.count==get(teamPath(request.resource.data.team)).data.count+1;
+   allow update: if admin() && (request.resource.data.team == resource.data.team || get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false); allow delete: if admin() && get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false;
   }
   function validArchive(id, key) {
     let session = get(/databases/$(database)/documents/settings/current).data.session;
@@ -29,11 +29,19 @@ service cloud.firestore {
       && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits','revealed','lastEvent'])
       && resource.data.credits > 0 && request.resource.data.credits == resource.data.credits - 1
       && next is list && next.size() == old.size() + 1 && next == old.concat([key])
-      && !(key in old) && validArchive(id,key)
+      && !(key in old) && validArchive(id,key) && exists(/databases/$(database)/documents/archiveResources/$(key))
       && get(/databases/$(database)/documents/settings/current).data.get('archivesOpen',false) == true
       && request.resource.data.lastEvent == getAfter(/databases/$(database)/documents/teams/$(id)/history/$(key)).data
       && request.resource.data.lastEvent.key == key
       && !exists(/databases/$(database)/documents/teams/$(id)/history/$(key));
+  }
+  match /archiveMetadata/{key} {
+   allow get: if admin() || (student() && exists(memberPath()) && validArchive(get(memberPath()).data.team,key));
+   allow list, write: if admin();
+  }
+  match /archiveResources/{key} {
+   allow get: if admin() || (student() && exists(memberPath()) && key in get(teamPath(get(memberPath()).data.team)).data.get('revealed',[]));
+   allow list, write: if admin();
   }
   match /teams/{id}{
    allow read: if admin() || student();
