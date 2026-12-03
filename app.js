@@ -28,7 +28,7 @@ function renderArchives(){
   button.onclick=()=>openArchive(key,revealed).catch(fail);box.append(button);root.append(box);
  }
  const previous=(team.revealed||[]).filter(k=>!k.startsWith(`p${panel}a`));
- if(previous.length){const h=document.createElement('h3');h.textContent='Archives déjà révélées';root.append(h);for(const key of previous){const b=document.createElement('button');b.textContent=key; if(loadedResources[key])appendResource(root,loadedResources[key]);b.disabled=busy;b.onclick=()=>openArchive(key,true).catch(fail);root.append(b);}}
+ if(previous.length){const h=document.createElement('h3');h.textContent='Archives déjà révélées';root.append(h);for(const key of previous){if(loadedResources[key]){appendResource(root,loadedResources[key]);}else{const b=document.createElement('button');b.textContent=`Consulter — Panneau ${key.match(/^p(\d+)a/)[1]}, archive ${key.split('a')[1]}`;b.disabled=busy;b.onclick=()=>openArchive(key,true).catch(fail);root.append(b);}}}
 }
 async function openArchive(key,revealed){
  if(busy)return;
