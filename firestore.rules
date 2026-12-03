@@ -6,7 +6,7 @@ service cloud.firestore {
   function student(){return signed() && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
   function memberPath(){return /databases/$(database)/documents/members/$(request.auth.uid);}
   function teamPath(id){return /databases/$(database)/documents/teams/$(id);}
-  function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; return int(n/3)+(int(id)<=n%3?1:0);}
+  function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; let r = n % 3; return int((n - r) / 3) + (((id == '1' && r >= 1) || (id == '2' && r >= 2)) ? 1 : 0);}
   match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /allowed/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /settings/current {allow read: if admin() || student(); allow write: if admin();}
@@ -15,9 +15,25 @@ service cloud.firestore {
    allow create: if student() && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team in ['1','2','3'] && getAfter(teamPath(request.resource.data.team)).data.count==get(teamPath(request.resource.data.team)).data.count+1;
    allow update,delete: if admin();
   }
+  function validArchive(id, key) {
+    let session = get(/databases/$(database)/documents/settings/current).data.session;
+    return (id == '1' && ((session == 1 && key in ['p1a1','p1a2','p1a3']) || (session == 2 && key in ['p4a1','p4a2','p4a3']) || (session == 3 && key in ['p7a1','p7a2','p7a3'])))
+      || (id == '2' && ((session == 1 && key in ['p2a1','p2a2','p2a3']) || (session == 2 && key in ['p5a1','p5a2','p5a3']) || (session == 3 && key in ['p8a1','p8a2','p8a3'])))
+      || (id == '3' && ((session == 1 && key in ['p3a1','p3a2','p3a3']) || (session == 2 && key in ['p6a1','p6a2','p6a3']) || (session == 3 && key in ['p9a1','p9a2','p9a3'])));
+  }
+  function reveal(id) {
+    let old = resource.data.get('revealed', []);
+    let next = request.resource.data.revealed;
+    let key = next[old.size()];
+    return student() && exists(memberPath()) && get(memberPath()).data.team == id
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits','revealed'])
+      && resource.data.credits > 0 && request.resource.data.credits == resource.data.credits - 1
+      && next is list && next.size() == old.size() + 1 && next == old.concat([key])
+      && !(key in old) && validArchive(id,key);
+  }
   match /teams/{id}{
    allow read: if admin() || student();
-   allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id));
+   allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id)) || reveal(id);
    allow create,delete: if admin();
   }
  }
