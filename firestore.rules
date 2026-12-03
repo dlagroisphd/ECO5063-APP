@@ -26,15 +26,32 @@ service cloud.firestore {
     let next = request.resource.data.revealed;
     let key = next[old.size()];
     return student() && exists(memberPath()) && get(memberPath()).data.team == id
-      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits','revealed'])
+      && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['credits','revealed','lastEvent'])
       && resource.data.credits > 0 && request.resource.data.credits == resource.data.credits - 1
       && next is list && next.size() == old.size() + 1 && next == old.concat([key])
-      && !(key in old) && validArchive(id,key);
+      && !(key in old) && validArchive(id,key)
+      && get(/databases/$(database)/documents/settings/current).data.get('archivesOpen',false) == true
+      && request.resource.data.lastEvent == getAfter(/databases/$(database)/documents/teams/$(id)/history/$(key)).data
+      && request.resource.data.lastEvent.key == key
+      && !exists(/databases/$(database)/documents/teams/$(id)/history/$(key));
   }
   match /teams/{id}{
    allow read: if admin() || student();
    allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id)) || reveal(id);
    allow create,delete: if admin();
+   match /history/{key} {
+    allow read, delete: if admin();
+    allow create: if student() && get(memberPath()).data.team == id
+      && request.resource.data.keys().hasOnly(['key','uid','name','session','at'])
+      && request.resource.data.key == key && request.resource.data.uid == request.auth.uid
+      && request.resource.data.name == get(memberPath()).data.name
+      && request.resource.data.session == get(/databases/$(database)/documents/settings/current).data.session
+      && request.resource.data.at == request.time
+      && getAfter(teamPath(id)).data.lastEvent == request.resource.data
+      && getAfter(teamPath(id)).data.credits == get(teamPath(id)).data.credits - 1
+      && !(key in get(teamPath(id)).data.get('revealed',[]))
+      && key in getAfter(teamPath(id)).data.revealed;
+   }
   }
  }
 }

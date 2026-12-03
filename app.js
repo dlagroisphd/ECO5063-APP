@@ -1,6 +1,6 @@
 import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
-import {doc,onSnapshot,runTransaction,getDoc} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {doc,onSnapshot,runTransaction,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 let busy=false;
 let stops=[],member=null,config=null,team=null,allowed=false;
 function render(){ $('registration').hidden=!allowed||!!member; $('dashboard').hidden=!allowed||!member; if(member){$('identity').textContent=member.name;$('assignment').textContent=`Équipe ${member.team} — Panneau ${(Number(config?.session||1)-1)*3+Number(member.team)}`;$('budget').textContent=`Crédits documentaires : ${team?.credits??'…'}/3`;renderArchives();}}
@@ -14,12 +14,13 @@ function renderArchives(){
  if(!member || !team || !config)return;
  const panel=(Number(config.session)-1)*3+Number(member.team);
  const heading=document.createElement('h2');heading.textContent='Archives du comité scientifique — test';root.append(heading);
+ const notice=document.createElement('p');notice.textContent=config.archivesOpen===true?'Nouvelles révélations autorisées.':'Nouvelles révélations verrouillées par le tuteur.';root.append(notice);
  for(let n=1;n<=3;n++){
   const key=`p${panel}a${n}`, revealed=(team.revealed||[]).includes(key);
   const box=document.createElement('div'), title=document.createElement('p'), button=document.createElement('button');
   title.textContent=`Archive ${n} — Panneau ${panel}`;box.append(title);
   button.textContent=revealed?'Consulter la ressource':'Révéler (1 crédit)';
-  button.disabled=busy||(!revealed&&team.credits<=0);
+  button.disabled=busy||(!revealed&&(team.credits<=0||config.archivesOpen!==true));
   button.onclick=()=>openArchive(key,revealed).catch(fail);box.append(button);root.append(box);
  }
  const previous=(team.revealed||[]).filter(k=>!k.startsWith(`p${panel}a`));
@@ -36,8 +37,10 @@ async function openArchive(key,revealed){
   const d=ts.data(),list=d.revealed||[],panel=(cs.data().session-1)*3+Number(id);
   if(ms.data().team!==id||!['1','2','3'].some(n=>key===`p${panel}a${n}`))throw Error('Équipe ou séance modifiée');
   if(list.includes(key))return;
+  if(cs.data().archivesOpen!==true)throw Error('Archives verrouillées');
   if(d.credits<=0)throw Error('Aucun crédit restant');
-  tx.update(t,{credits:d.credits-1,revealed:[...list,key]});
+  tx.update(t,{credits:d.credits-1,revealed:[...list,key],lastEvent:{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()}});
+  tx.set(doc(db,'teams',id,'history',key),{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()});
  });
  alert(`Ressource fictive ${key} — aucun lien scientifique réel dans cette version.`);status('Archive accessible à votre équipe.');
  }finally{busy=false;renderArchives();}
