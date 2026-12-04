@@ -12,10 +12,14 @@ function show(slot,d){
 }
 function setBusy(value){busy=value;for(const s of slots){s.button.disabled=value;s.publish.disabled=value||!s.current;}}
 
-for(let session=1;session<=3;session++) for(const kind of ['pdf','drawio']) {
+for(let session=1;session<=3;session++) {
+ const group=document.createElement('div'), heading=document.createElement('h3'), columns=document.createElement('div');
+ group.className='teaching-session'; heading.textContent=`Séance ${session}`; columns.className='teaching-columns';
+ group.append(heading,columns); root.append(group);
+ for(const kind of ['pdf','drawio']) {
  const id=`s${session}-${kind}`, box=document.createElement('div'), label=document.createElement('label'), input=document.createElement('input'), button=document.createElement('button'), info=document.createElement('p');
- label.textContent=`Séance ${session} — ${kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io'}`;
- input.type='file';input.accept='.'+kind;label.append(input);button.textContent='Importer / remplacer';button.type='button';info.textContent='État non vérifié';box.append(label,button,info);root.append(box);
+ box.className='teaching-slot'; label.textContent=kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io';
+ input.type='file';input.accept='.'+kind;label.append(input);button.textContent='Importer / remplacer';button.type='button';info.textContent='État non vérifié';box.append(label,button,info);columns.append(box);
  const publish=document.createElement('button');publish.type='button';publish.textContent='Rendre disponible';publish.disabled=true;box.append(publish);
  const slot={id,info,button,publish,current:null};slots.push(slot);
  publish.onclick=async()=>{if(busy||!slot.current)return;
@@ -50,5 +54,6 @@ for(let session=1;session<=3;session++) for(const kind of ['pdf','drawio']) {
   await runTransaction(db,async tx=>{const current=await tx.get(ref);if(current.data()?.version!==old.data()?.version)throw Error('Fichier modifié par un autre tuteur');tx.set(vr,{...meta,uploadedAt:serverTimestamp()});tx.set(ref,{...meta,published:false,uploadedAt:serverTimestamp()});});
   show(slot,{...meta,published:false});msg.textContent='Importation vérifiée (SHA-256).';input.value='';
  }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}};
+}
 }
 const observer=new MutationObserver(async()=>{if($('dashboard').hidden)return;for(const s of slots){try{const snap=await getDocFromServer(doc(db,'teachingFiles',s.id));const d=snap.data();show(s,d);}catch(e){s.info.textContent=e.message;}}});observer.observe($('dashboard'),{attributes:true,attributeFilter:['hidden']});
