@@ -1,0 +1,24 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "presenceAdmins": {
+      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+    },
+    "presenceMembers": {
+      ".read": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['team','name'])",
+        "team": { ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3'" },
+        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
+        "$other": { ".validate": false }
+      }
+    },
+    "presence": {
+      ".read": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
+      ".write": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true && !newData.exists()"
+    }
+  }
+}

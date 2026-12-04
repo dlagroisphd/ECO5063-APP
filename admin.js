@@ -48,3 +48,5 @@ function renderWorkbook(){
  $('toggleWorkbook').textContent=opened?'Verrouiller le document interactif':'Déverrouiller le document interactif';
 }
 $('toggleWorkbook').onclick=async()=>{try{await runTransaction(db,async tx=>{const ref=doc(db,'settings','current'),s=await tx.get(ref),c=s.data();if(c.session!==1||c.phaseSession!==1||c.phase<6||c.phase>8)throw Error('Phase 6 à 8 de la séance 1 requise.');const opened=c.workbookOpen===true;if(opened&&!confirm('Verrouiller le document ? Les contributions non enregistrées risquent d’être perdues.'))return;tx.update(ref,{workbookOpen:!opened});});}catch(e){fail(e)}};
+
+import './presence-admin.js?v=1';
