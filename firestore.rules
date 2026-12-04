@@ -72,7 +72,7 @@ service cloud.firestore {
   }
   match /teams/{id}/workbooks/{session}/notes/{note} {
    function ownTeam(){return registeredStudent() && get(memberPath()).data.team == id;}
-   function published(){return session == 's1' && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
+   function published(){let c=get(/databases/$(database)/documents/settings/current).data;return session == 's1' && c.session == 1 && c.phaseSession == 1 && c.phase >= 6 && c.phase <= 8 && c.get('workbookOpen',false) == true && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
    allow read: if admin() || (ownTeam() && published());
    allow create, update: if ownTeam() && published()
      && request.resource.data.keys().hasOnly(['uid','name','section','text','at'])
