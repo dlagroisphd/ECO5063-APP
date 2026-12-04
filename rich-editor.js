@@ -16,12 +16,12 @@ export function editor(){
  const n=String(document.queryCommandValue('fontSize')||'');sizeSelect.value=/^[1-7]$/.test(n)?n:'';
  }
  function remember(){if(inside()){range=getSelection().getRangeAt(0).cloneRange();refresh();}}
- for(const e of ['keyup','mouseup','input','focus','blur'])area.addEventListener(e,remember);
+ for(const e of ['keyup','mouseup','input'])area.addEventListener(e,remember);
  document.addEventListener('selectionchange',()=>{if(area.isConnected&&inside())remember();});
- function restore(){area.focus();if(range&&area.contains(range.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(range);}}
- function cmd(k,v){restore();document.execCommand(k,false,v);remember();area.dispatchEvent(new Event('input'));}
- function button(label,title,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.onmousedown=e=>e.preventDefault();b.onclick=fn;bar.append(b);return b;}
- function select(label,values,fn){const s=document.createElement('select');s.setAttribute('aria-label',label);s.add(new Option('Mixte / autre',''));for(const [name,v] of values)s.add(new Option(name,v));s.onchange=()=>{if(s.value)fn(s.value);};bar.append(s);return s;}
+ function restore(){const saved=range?.cloneRange();const wasInside=inside()&&document.activeElement===area;if(!wasInside)area.focus({preventScroll:true});if(!wasInside&&saved&&area.contains(saved.commonAncestorContainer)){const s=getSelection();s.removeAllRanges();s.addRange(saved);}if(!inside()){const r=document.createRange();r.selectNodeContents(area);r.collapse(false);const s=getSelection();s.removeAllRanges();s.addRange(r);}}
+ function cmd(k,v){restore();document.execCommand(k,false,v);remember();area.dispatchEvent(new Event('input'));refresh();requestAnimationFrame(()=>{if(area.isConnected&&inside())refresh();});}
+ function button(label,title,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.title=title;b.setAttribute('aria-label',title);b.onmousedown=e=>{remember();e.preventDefault();};b.onclick=e=>{e.preventDefault();fn();};bar.append(b);return b;}
+ function select(label,values,fn){const s=document.createElement('select');s.setAttribute('aria-label',label);s.add(new Option('Mixte / autre',''));for(const [name,v] of values)s.add(new Option(name,v));s.onpointerdown=remember;s.onchange=()=>{if(s.value)fn(s.value);};bar.append(s);return s;}
  fontSelect=select('Police',fonts.map(f=>[f,f]),v=>cmd('fontName',v));
  const nativeSizes=['10','13','16','18','24','32','48'];sizeSelect=select('Taille',nativeSizes.map((s,i)=>[s+' px',String(i+1)]),v=>cmd('fontSize',v));fontSelect.value='Arial';sizeSelect.value='3';
  for(const [label,title,k] of [['B','Gras','bold'],['I','Italique','italic'],['U','Souligné','underline'],['x²','Exposant','superscript'],['x₂','Indice','subscript']]){const b=button(label,title,()=>cmd(k));b.setAttribute('aria-pressed','false');toggles.set(k,b);}
