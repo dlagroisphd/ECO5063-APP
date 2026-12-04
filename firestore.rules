@@ -7,6 +7,14 @@ service cloud.firestore {
   function memberPath(){return /databases/$(database)/documents/members/$(request.auth.uid);}
   function teamPath(id){return /databases/$(database)/documents/teams/$(id);}
   function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; let r = n % 3; return int((n - r) / 3) + (((id == '1' && r >= 1) || (id == '2' && r >= 2)) ? 1 : 0);}
+  // V3.0 étape 48 : importation privée, aucune lecture étudiante.
+  match /teachingFiles/{slot} {
+   allow read, write: if admin();
+   match /versions/{version} {
+    allow read, write: if admin();
+    match /chunks/{chunk} { allow read, write: if admin(); }
+   }
+  }
   match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /allowed/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /settings/current {allow read: if admin() || student(); allow write: if admin();}
