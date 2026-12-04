@@ -78,7 +78,7 @@ service cloud.firestore {
      && request.resource.data.keys().hasOnly(['uid','name','section','text','at'])
      && request.resource.data.uid == request.auth.uid
      && request.resource.data.name == get(memberPath()).data.name
-     && request.resource.data.section in ['facts','hypotheses','results','sources','summary']
+     && (request.resource.data.section in ['facts','hypotheses','results','sources','summary'] || request.resource.data.section.matches('q[1-8]_(facts|hypotheses|results)'))
      && note == request.auth.uid + '_' + request.resource.data.section
      && request.resource.data.text is string && request.resource.data.text.size() <= 12000
      && request.resource.data.at == request.time;

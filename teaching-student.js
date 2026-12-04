@@ -20,6 +20,7 @@ function render(){
  for(let session=1;session<=3;session++){
   const group=document.createElement('div'),h=document.createElement('h3');h.textContent=`Séance ${session}`;group.append(h);root.append(group);
   for(const kind of ['pdf','drawio']){
+   if(session===1 && kind==='pdf')continue;
    const id=`s${session}-${kind}`,d=files.get(id),line=document.createElement('p'),b=document.createElement('button');
    const label=kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io';
    if(!d){line.textContent=label+' — Non disponible';line.className='muted';group.append(line);continue;}
