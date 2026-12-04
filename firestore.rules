@@ -7,12 +7,21 @@ service cloud.firestore {
   function memberPath(){return /databases/$(database)/documents/members/$(request.auth.uid);}
   function teamPath(id){return /databases/$(database)/documents/teams/$(id);}
   function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; let r = n % 3; return int((n - r) / 3) + (((id == '1' && r >= 1) || (id == '2' && r >= 2)) ? 1 : 0);}
-  // V3.0 étape 48 : importation privée, aucune lecture étudiante.
+  // V3.0 étape 50 : seuls les documents publiés et leur version active.
+  function registeredStudent(){return student() && exists(memberPath());}
+  function activeTeachingVersion(slot, version){
+   let d = get(/databases/$(database)/documents/teachingFiles/$(slot)).data;
+   return registeredStudent() && d.published == true && d.version == version;
+  }
   match /teachingFiles/{slot} {
-   allow read, write: if admin();
+   allow get, list: if admin() || (registeredStudent() && resource.data.published == true);
+   allow write: if admin();
    match /versions/{version} {
     allow read, write: if admin();
-    match /chunks/{chunk} { allow read, write: if admin(); }
+    match /chunks/{chunk} {
+     allow get: if admin() || activeTeachingVersion(slot, version);
+     allow list, write: if admin();
+    }
    }
   }
   match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
