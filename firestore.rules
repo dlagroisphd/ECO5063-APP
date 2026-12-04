@@ -70,18 +70,18 @@ service cloud.firestore {
    allow get: if admin() || (student() && exists(memberPath()) && key in get(teamPath(get(memberPath()).data.team)).data.get('revealed',[]));
    allow list, write: if admin();
   }
+  // Legacy individual notes are retained, but no longer exposed to students.
   match /teams/{id}/workbooks/{session}/notes/{note} {
-   function ownTeam(){return registeredStudent() && get(memberPath()).data.team == id;}
-   function published(){let c=get(/databases/$(database)/documents/settings/current).data;return session == 's1' && c.session == 1 && c.phaseSession == 1 && c.phase >= 6 && c.phase <= 8 && c.get('workbookOpen',false) == true && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
-   allow read: if admin() || (ownTeam() && published());
-   allow create, update: if ownTeam() && published()
-     && request.resource.data.keys().hasOnly(['uid','name','section','text','at'])
-     && request.resource.data.uid == request.auth.uid
-     && request.resource.data.name == get(memberPath()).data.name
-     && ((id == '1' && request.resource.data.section.matches('q3_(facts|hypotheses|results)')) || (id == '2' && request.resource.data.section.matches('q6_(facts|hypotheses|results)')) || (id == '3' && request.resource.data.section.matches('q8_(facts|hypotheses|results)')))
-     && note == request.auth.uid + '_' + request.resource.data.section
-     && request.resource.data.text is string && request.resource.data.text.size() <= 12000
-     && request.resource.data.at == request.time;
+   allow read, write: if admin();
+  }
+  match /teams/{id}/workbooks/{session}/shared/{field} {
+   function validField(){return id in ['1','2','3'] && session == 's1' && field in ['facts','hypotheses','results'];}
+   function workbookAvailable(){let c=get(/databases/$(database)/documents/settings/current).data;return c.session == 1 && c.phaseSession == 1 && c.phase >= 6 && c.phase <= 8 && c.get('workbookOpen',false) == true && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
+   function validWrite(){return validField() && registeredStudent() && get(memberPath()).data.team == id && workbookAvailable() && request.resource.data.keys().hasAll(['text','revision','at']) && request.resource.data.keys().hasOnly(['text','revision','at']) && request.resource.data.text is string && request.resource.data.text.size() <= 12000 && request.resource.data.revision is int && request.resource.data.at == request.time;}
+   allow get: if admin() || (validField() && registeredStudent() && workbookAvailable());
+   allow list: if admin();
+   allow create: if validWrite() && request.resource.data.revision == 1;
+   allow update: if validWrite() && request.resource.data.revision == resource.data.revision + 1;
    allow delete: if admin();
   }
   match /teams/{id}{
