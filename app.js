@@ -1,4 +1,4 @@
-import {renderPhases} from './phases.js?v=53';
+import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=54';
 import {syncTeachingDocuments} from './teaching-student.js?v=1';
 import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
@@ -19,14 +19,14 @@ function renderArchives(){
  const panel=(Number(config.session)-1)*3+Number(member.team);
  const current=document.createElement('section');root.append(current);
  const heading=document.createElement('h2');heading.textContent='Archives de la séance en cours';current.append(heading);
- const notice=document.createElement('p');notice.textContent=config.archivesOpen===true?'Nouvelles révélations autorisées.':'Nouvelles révélations verrouillées par le tuteur.';current.append(notice);
+ const notice=document.createElement('p');notice.id='archiveNotice';notice.textContent=archiveMessage(config);current.append(notice);
  for(let n=1;n<=3;n++){
   const key=`p${panel}a${n}`, revealed=(team.revealed||[]).includes(key);
   const box=document.createElement('div'), title=document.createElement('p'), button=document.createElement('button');
   title.textContent=`Archive ${n} — ${metadata[key]?.label||'Chargement…'}`;box.append(title);
   if(metadata[key]){const d=document.createElement('p');d.textContent=metadata[key].description;box.append(d);}else if(!metadata[key]){metadata[key]={label:'Chargement…',description:''};getDoc(doc(db,'archiveMetadata',key)).then(s=>{if(auth.currentUser?.uid!==currentUid)return;metadata[key]=s.exists()?s.data():{label:'Non configurée'};renderArchives();}).catch(fail);}
   button.textContent=revealed?'Déjà révélée — voir les archives accessibles':'Révéler (1 crédit)';
-  button.disabled=busy||revealed||team.credits<=0||config.archivesOpen!==true;
+  button.disabled=busy||revealed||team.credits<=0||!archiveAccess(config).open;
   button.onclick=()=>openArchive(key,revealed).catch(fail);box.append(button);current.append(box);
  }
  const accessible=document.createElement('section');root.append(accessible);
@@ -52,7 +52,7 @@ async function openArchive(key,revealed){
   const d=ts.data(),list=d.revealed||[],panel=(cs.data().session-1)*3+Number(id);
   if(ms.data().team!==id||!['1','2','3'].some(n=>key===`p${panel}a${n}`))throw Error('Équipe ou séance modifiée');
   if(list.includes(key))return;
-  if(cs.data().archivesOpen!==true)throw Error('Archives verrouillées');
+  if(!archiveAccess(cs.data()).open)throw Error('Archives verrouillées');
   if(d.credits<=0)throw Error('Aucun crédit restant');
   tx.update(t,{credits:d.credits-1,revealed:[...list,key],lastEvent:{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()}});
   tx.set(doc(db,'teams',id,'history',key),{key,uid,name:ms.data().name,session:cs.data().session,at:serverTimestamp()});
@@ -62,3 +62,6 @@ async function openArchive(key,revealed){
 }
 
 function appendResource(root,r){const box=document.createElement('div'),a=document.createElement('a'),d=document.createElement('p');a.textContent=r.title+' — '+r.source;const url=new URL(r.url);if(url.protocol!=='https:')return;a.href=url.href;a.target='_blank';a.rel='noopener noreferrer';d.textContent=r.reading;box.append(a,d);root.append(box);}
+
+let lastArchiveOpen=null;
+setInterval(()=>{if(!allowed||!member||!team||!config){lastArchiveOpen=null;return;}const a=archiveAccess(config);if(a.open!==lastArchiveOpen){lastArchiveOpen=a.open;renderArchives();}const notice=$('archiveNotice');if(notice)notice.textContent=archiveMessage(config);},250);

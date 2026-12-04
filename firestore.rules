@@ -38,6 +38,16 @@ service cloud.firestore {
       || (id == '2' && ((session == 1 && key in ['p2a1','p2a2','p2a3']) || (session == 2 && key in ['p5a1','p5a2','p5a3']) || (session == 3 && key in ['p8a1','p8a2','p8a3'])))
       || (id == '3' && ((session == 1 && key in ['p3a1','p3a2','p3a3']) || (session == 2 && key in ['p6a1','p6a2','p6a3']) || (session == 3 && key in ['p9a1','p9a2','p9a3'])));
   }
+  function archivesAvailable(){
+    let c = get(/databases/$(database)/documents/settings/current).data;
+    let t = c.get('timer', null);
+    return c.get('phase',0) == 6 && c.get('phaseSession',0) == c.session
+      && c.get('teamsLocked',false) == true && c.get('archiveMode','locked') == 'auto'
+      && t is map && t.session == c.session && t.phase == 6
+      && t.get('researchMs',0) is number
+      && (t.get('researchMs',0) >= 600000 || (t.running == true && t.anchor is timestamp
+        && request.time >= t.anchor + duration.value(int(600000 - t.get('researchMs',0)), 'ms')));
+  }
   function reveal(id) {
     let old = resource.data.get('revealed', []);
     let next = request.resource.data.revealed;
@@ -47,7 +57,7 @@ service cloud.firestore {
       && resource.data.credits > 0 && request.resource.data.credits == resource.data.credits - 1
       && next is list && next.size() == old.size() + 1 && next == old.concat([key])
       && !(key in old) && validArchive(id,key) && exists(/databases/$(database)/documents/archiveResources/$(key))
-      && get(/databases/$(database)/documents/settings/current).data.get('archivesOpen',false) == true
+      && archivesAvailable()
       && request.resource.data.lastEvent == getAfter(/databases/$(database)/documents/teams/$(id)/history/$(key)).data
       && request.resource.data.lastEvent.key == key
       && !exists(/databases/$(database)/documents/teams/$(id)/history/$(key));
