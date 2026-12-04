@@ -70,6 +70,20 @@ service cloud.firestore {
    allow get: if admin() || (student() && exists(memberPath()) && key in get(teamPath(get(memberPath()).data.team)).data.get('revealed',[]));
    allow list, write: if admin();
   }
+  match /teams/{id}/workbooks/{session}/notes/{note} {
+   function ownTeam(){return registeredStudent() && get(memberPath()).data.team == id;}
+   function published(){return session == 's1' && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
+   allow read: if admin() || (ownTeam() && published());
+   allow create, update: if ownTeam() && published()
+     && request.resource.data.keys().hasOnly(['uid','name','section','text','at'])
+     && request.resource.data.uid == request.auth.uid
+     && request.resource.data.name == get(memberPath()).data.name
+     && request.resource.data.section in ['facts','hypotheses','results','sources','summary']
+     && note == request.auth.uid + '_' + request.resource.data.section
+     && request.resource.data.text is string && request.resource.data.text.size() <= 12000
+     && request.resource.data.at == request.time;
+   allow delete: if admin();
+  }
   match /teams/{id}{
    allow read: if admin() || student();
    allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id)) || reveal(id);
