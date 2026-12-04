@@ -1,4 +1,4 @@
-import {syncCollaborative} from './collaborative.js?v=61';
+import {syncCollaborative} from './collaborative.js?v=61bis4';
 import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=58';
 import {syncTeachingDocuments} from './teaching-student.js?v=58';
 import {auth,db,$,status,fail} from './common.js';

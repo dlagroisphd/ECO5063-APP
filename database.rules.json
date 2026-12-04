@@ -3,7 +3,9 @@
     ".read": false,
     ".write": false,
     "presenceAdmins": {
-      "$uid": { ".read": "auth != null && auth.uid === $uid" }
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid"
+      }
     },
     "presenceMembers": {
       ".read": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
@@ -11,14 +13,42 @@
       "$uid": {
         ".read": "auth != null && auth.uid === $uid",
         ".validate": "newData.hasChildren(['team','name'])",
-        "team": { ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3'" },
-        "name": { ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100" },
-        "$other": { ".validate": false }
+        "team": {
+          ".validate": "newData.val() === '1' || newData.val() === '2' || newData.val() === '3'"
+        },
+        "name": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 100"
+        },
+        "$other": {
+          ".validate": false
+        }
       }
     },
     "presence": {
       ".read": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
-      ".write": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true && !newData.exists()"
+      ".write": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true && !newData.exists()",
+      "$team": {
+        ".read": "auth != null && root.child('presenceMembers').child(auth.uid).child('team').val() === $team",
+        "$session": {
+          "$field": {
+            "$uid": {
+              "$connection": {
+                ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (auth != null && root.child('presenceMembers').child(auth.uid).child('team').val() === $team && $session === 's1' && ($field === 'facts' || $field === 'hypotheses' || $field === 'results')))",
+                ".validate": "newData.hasChildren(['name','at'])",
+                "name": {
+                  ".validate": "newData.isString() && newData.val() === root.child('presenceMembers').child(auth.uid).child('name').val()"
+                },
+                "at": {
+                  ".validate": "newData.isNumber() && newData.val() >= now - 10000 && newData.val() <= now + 1000"
+                },
+                "$other": {
+                  ".validate": false
+                }
+              }
+            }
+          }
+        }
+      }
     }
   }
 }
