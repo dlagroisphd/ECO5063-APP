@@ -1,4 +1,4 @@
-import {editor,showRich,typeset} from './rich-editor.js?v=57bis';
+import {editor,showRich,typeset} from './rich-editor.js?v=57ter';
 import {questions} from './question-map.js?v=56';
 import {auth,db,$} from './common.js';
 import {collection,doc,onSnapshot,getDocFromServer,setDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
