@@ -1,4 +1,4 @@
-import {renderPhases} from './phases.js?v=52';
+import {renderPhases} from './phases.js?v=53';
 import {syncTeachingDocuments} from './teaching-student.js?v=1';
 import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
