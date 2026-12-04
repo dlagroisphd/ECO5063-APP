@@ -4,12 +4,30 @@ const SIZE=500000, MAX=20000000;
 const root=$('fileSlots'), msg=$('fileStatus');
 let busy=false;
 const slots=[];
+function show(slot,d){
+ slot.current=d||null;
+ slot.info.textContent=d?`${d.name} — ${d.count} fragment(s) — ${d.published===true?'accessible aux étudiants':'privé'}`:'Aucun fichier importé';
+ slot.publish.textContent=d?.published===true?'Retirer l’accès':'Rendre disponible';
+ slot.publish.disabled=busy||!d;
+}
+function setBusy(value){busy=value;for(const s of slots){s.button.disabled=value;s.publish.disabled=value||!s.current;}}
+
 for(let session=1;session<=3;session++) for(const kind of ['pdf','drawio']) {
  const id=`s${session}-${kind}`, box=document.createElement('div'), label=document.createElement('label'), input=document.createElement('input'), button=document.createElement('button'), info=document.createElement('p');
  label.textContent=`Séance ${session} — ${kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io'}`;
  input.type='file';input.accept='.'+kind;label.append(input);button.textContent='Importer / remplacer';button.type='button';info.textContent='État non vérifié';box.append(label,button,info);root.append(box);
- slots.push({id,info,button});
- button.onclick=async()=>{if(busy)return;const file=input.files[0];if(!file){msg.textContent='Choisir un fichier.';return;}busy=true;slots.forEach(s=>s.button.disabled=true);try{
+ const publish=document.createElement('button');publish.type='button';publish.textContent='Rendre disponible';publish.disabled=true;box.append(publish);
+ const slot={id,info,button,publish,current:null};slots.push(slot);
+ publish.onclick=async()=>{if(busy||!slot.current)return;
+  const expected=slot.current, next=expected.published!==true;
+  if(!confirm(next?`Rendre ${expected.name} accessible aux étudiants ?`:`Retirer l’accès à ${expected.name} ? Les copies déjà téléchargées resteront disponibles.`))return;
+  setBusy(true);try{
+   const ref=doc(db,'teachingFiles',id);
+   await runTransaction(db,async tx=>{const snap=await tx.get(ref),d=snap.data();if(!d||d.version!==expected.version||d.published!==expected.published)throw Error('État modifié : actualiser le tableau de bord.');tx.update(ref,{published:next});});
+   show(slot,(await getDocFromServer(ref)).data());msg.textContent=next?'Document publié.':'Accès retiré.';
+  }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}
+ };
+ button.onclick=async()=>{if(busy)return;const file=input.files[0];if(!file){msg.textContent='Choisir un fichier.';return;}setBusy(true);try{
   const uid=auth.currentUser?.uid;if(!uid)throw Error('Connexion requise');
   if(!file.name.toLowerCase().endsWith('.'+kind)||!file.size||file.size>MAX)throw Error('Extension incorrecte ou taille supérieure à 20 Mo.');
   const bytes=new Uint8Array(await file.arrayBuffer());
@@ -30,7 +48,7 @@ for(let session=1;session<=3;session++) for(const kind of ['pdf','drawio']) {
   for(let i=0;i<count;i++){const snap=await getDocFromServer(doc(vr,'chunks',String(i).padStart(4,'0')));const part=atob(snap.data().data);for(let j=0;j<part.length;j++)reconstructed[offset++]=part.charCodeAt(j);}
   const check=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',reconstructed)),b=>b.toString(16).padStart(2,'0')).join('');if(offset!==bytes.length||check!==digest)throw Error('Vérification du fichier échouée');
   await runTransaction(db,async tx=>{const current=await tx.get(ref);if(current.data()?.version!==old.data()?.version)throw Error('Fichier modifié par un autre tuteur');tx.set(vr,{...meta,uploadedAt:serverTimestamp()});tx.set(ref,{...meta,published:false,uploadedAt:serverTimestamp()});});
-  info.textContent=`${file.name} — ${count} fragment(s) — privé`;msg.textContent='Importation vérifiée (SHA-256).';input.value='';
- }catch(e){msg.textContent=e.message||String(e);}finally{busy=false;slots.forEach(s=>s.button.disabled=false);}};
+  show(slot,{...meta,published:false});msg.textContent='Importation vérifiée (SHA-256).';input.value='';
+ }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}};
 }
-const observer=new MutationObserver(async()=>{if($('dashboard').hidden)return;for(const s of slots){try{const snap=await getDocFromServer(doc(db,'teachingFiles',s.id));const d=snap.data();s.info.textContent=d?`${d.name} — ${d.count} fragment(s) — privé`:'Aucun fichier importé';}catch(e){s.info.textContent=e.message;}}});observer.observe($('dashboard'),{attributes:true,attributeFilter:['hidden']});
+const observer=new MutationObserver(async()=>{if($('dashboard').hidden)return;for(const s of slots){try{const snap=await getDocFromServer(doc(db,'teachingFiles',s.id));const d=snap.data();show(s,d);}catch(e){s.info.textContent=e.message;}}});observer.observe($('dashboard'),{attributes:true,attributeFilter:['hidden']});
