@@ -1,4 +1,4 @@
-import {attachPresence} from './presence-student.js?v=1';
+import {attachPresence} from './presence-student.js?v=61bis5';
 import {merge} from './merge.js?v=60';
 import {editor,showRich,typeset} from './rich-editor.js?v=57quater';
 import {questions,triggers} from './question-map.js?v=58bis';

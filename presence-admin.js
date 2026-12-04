@@ -10,13 +10,14 @@ async function execute(sync){
   const uid=auth.currentUser?.uid;if(!uid)throw Error('Connexion requise.');
   if(!(await getDocFromServer(doc(db,'admins',uid))).exists())throw Error('Accès tuteur refusé.');
   const root=ref(rtdb);
-  if(!sync){await update(root,{presenceMembers:null,presence:null});out.textContent='Permissions et présence révoquées.';return;}
+  if(!sync){await update(root,{presenceMembers:null,presenceRoster:null,presence:null});out.textContent='Permissions et présence révoquées.';return;}
   const c=(await getDocFromServer(doc(db,'settings','current'))).data();
   if(c?.teamsLocked!==true)throw Error('Verrouiller les équipes avant la synchronisation.');
   const rows=await getDocsFromServer(collection(db,'members'));
   const roster={};
   for(const row of rows.docs){const m=row.data();if(!['1','2','3'].includes(m.team)||typeof m.name!=='string'||!m.name.trim()||m.name.length>100)throw Error('Inscription invalide : '+row.id);roster[row.id]={team:m.team,name:m.name};}
-  await update(root,{presenceMembers:roster,presence:null});
+  const index={};for(const [uid,m] of Object.entries(roster))(index[m.team]??={})[uid]=true;
+  await update(root,{presenceMembers:roster,presenceRoster:index,presence:null});
   const check=(await get(ref(rtdb,'presenceMembers'))).val()||{};
   if(Object.keys(check).length!==Object.keys(roster).length||Object.entries(roster).some(([k,v])=>check[k]?.team!==v.team||check[k]?.name!==v.name))throw Error('Vérification de la copie échouée.');
   out.textContent=`${Object.keys(roster).length} inscriptions synchronisées et vérifiées.`;

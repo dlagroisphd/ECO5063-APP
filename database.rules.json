@@ -34,7 +34,7 @@
             "$uid": {
               "$connection": {
                 ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (auth != null && root.child('presenceMembers').child(auth.uid).child('team').val() === $team && $session === 's1' && ($field === 'facts' || $field === 'hypotheses' || $field === 'results')))",
-                ".validate": "newData.hasChildren(['name','at'])",
+                ".validate": "newData.hasChildren(['name','at','active','pos','hash'])",
                 "name": {
                   ".validate": "newData.isString() && newData.val() === root.child('presenceMembers').child(auth.uid).child('name').val()"
                 },
@@ -43,10 +43,28 @@
                 },
                 "$other": {
                   ".validate": false
+                },
+                "active": {
+                  ".validate": "newData.isBoolean()"
+                },
+                "pos": {
+                  ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12000 && newData.val() % 1 === 0"
+                },
+                "hash": {
+                  ".validate": "newData.isString() && (newData.val() === '' || newData.val().matches(/^[a-f0-9]{64}$/))"
                 }
               }
             }
           }
+        }
+      }
+    },
+    "presenceRoster": {
+      ".write": "auth != null && root.child('presenceAdmins').child(auth.uid).val() === true",
+      "$team": {
+        ".read": "auth != null && (root.child('presenceAdmins').child(auth.uid).val() === true || root.child('presenceMembers').child(auth.uid).child('team').val() === $team)",
+        "$uid": {
+          ".validate": "newData.val() === true"
         }
       }
     }
