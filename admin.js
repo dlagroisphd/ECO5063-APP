@@ -72,7 +72,7 @@ liveButton.onclick=async()=>{
 const summaryButton=$('summaryToggle');
 summaryButton.onclick=async()=>{
  summaryButton.disabled=true;
- try{const m=await import('./tutor-summary.js?v=65');summaryButton.onclick=m.toggleSummary;m.toggleSummary();}
+ try{const m=await import('./tutor-summary.js?v=66');summaryButton.onclick=m.toggleSummary;m.toggleSummary();}
  catch(error){console.error('Synthèse collective :',error);status('Synthèse indisponible : '+error.message);}
  finally{summaryButton.disabled=false;}
 };
