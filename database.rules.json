@@ -33,7 +33,7 @@
           "$field": {
             "$uid": {
               "$connection": {
-                ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (auth != null && root.child('presenceMembers').child(auth.uid).child('team').val() === $team && $session === 's1' && ($field === 'facts' || $field === 'hypotheses' || $field === 'results')))",
+                ".write": "auth != null && auth.uid === $uid && (!newData.exists() || (auth != null && root.child('presenceMembers').child(auth.uid).child('team').val() === $team && ($session === 's1' || $session === 's2' || $session === 's3') && ($field === 'facts' || $field === 'hypotheses' || $field === 'results')))",
                 ".validate": "newData.hasChildren(['name','at','active','pos','hash'])",
                 "name": {
                   ".validate": "newData.isString() && newData.val() === root.child('presenceMembers').child(auth.uid).child('name').val()"

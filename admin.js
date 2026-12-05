@@ -41,13 +41,13 @@ import './teaching-import.js?v=3.0-layout49';
 initPhaseControls();
 
 function renderWorkbook(){
- const enabled=config.session===1&&config.phaseSession===1&&config.phase>=6&&config.phase<=8;
+ const enabled=[1,2,3].includes(config.session)&&config.phaseSession===config.session&&config.phase>=6&&config.phase<=8;
  const opened=enabled&&config.workbookOpen===true;
- $('workbookState').textContent=config.session!==1?'Document interactif : pilote disponible uniquement pour la séance 1.':opened?'Document interactif : déverrouillé.':'Document interactif : verrouillé (déverrouillage à partir de la phase 6).';
+ $('workbookState').textContent=opened?'Document interactif : déverrouillé.':'Document interactif : verrouillé (déverrouillage à partir de la phase 6).';
  $('toggleWorkbook').disabled=!enabled;
  $('toggleWorkbook').textContent=opened?'Verrouiller le document interactif':'Déverrouiller le document interactif';
 }
-$('toggleWorkbook').onclick=async()=>{try{await runTransaction(db,async tx=>{const ref=doc(db,'settings','current'),s=await tx.get(ref),c=s.data();if(c.session!==1||c.phaseSession!==1||c.phase<6||c.phase>8)throw Error('Phase 6 à 8 de la séance 1 requise.');const opened=c.workbookOpen===true;if(opened&&!confirm('Verrouiller le document ? Les contributions non enregistrées risquent d’être perdues.'))return;tx.update(ref,{workbookOpen:!opened});});}catch(e){fail(e)}};
+$('toggleWorkbook').onclick=async()=>{try{await runTransaction(db,async tx=>{const ref=doc(db,'settings','current'),s=await tx.get(ref),c=s.data();if(![1,2,3].includes(c.session)||c.phaseSession!==c.session||c.phase<6||c.phase>8)throw Error('Phase 6 à 8 de la séance active requise.');const opened=c.workbookOpen===true;if(opened&&!confirm('Verrouiller le document ? Les contributions non enregistrées risquent d’être perdues.'))return;tx.update(ref,{workbookOpen:!opened});});}catch(e){fail(e)}};
 
 import './presence-admin.js?v=61bis5';
 
@@ -56,7 +56,7 @@ const liveButton=$('liveToggle');
 liveButton.onclick=async()=>{
  liveButton.disabled=true;
  try{
-  await import('./tutor-live.js?v=63bis');
+  await import('./tutor-live.js?v=65');
   liveButton.disabled=false;
   liveButton.onclick();
  }catch(error){
@@ -69,7 +69,7 @@ liveButton.onclick=async()=>{
 const summaryButton=$('summaryToggle');
 summaryButton.onclick=async()=>{
  summaryButton.disabled=true;
- try{const m=await import('./tutor-summary.js?v=64');summaryButton.onclick=m.toggleSummary;m.toggleSummary();}
+ try{const m=await import('./tutor-summary.js?v=65');summaryButton.onclick=m.toggleSummary;m.toggleSummary();}
  catch(error){console.error('Synthèse collective :',error);status('Synthèse indisponible : '+error.message);}
  finally{summaryButton.disabled=false;}
 };

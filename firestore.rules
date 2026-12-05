@@ -75,8 +75,8 @@ service cloud.firestore {
    allow read, write: if admin();
   }
   match /teams/{id}/workbooks/{session}/shared/{field} {
-   function validField(){return id in ['1','2','3'] && session == 's1' && field in ['facts','hypotheses','results'];}
-   function workbookAvailable(){let c=get(/databases/$(database)/documents/settings/current).data;return c.session == 1 && c.phaseSession == 1 && c.phase >= 6 && c.phase <= 8 && c.get('workbookOpen',false) == true && get(/databases/$(database)/documents/teachingFiles/s1-pdf).data.published == true;}
+   function validField(){return id in ['1','2','3'] && session in ['s1','s2','s3'] && field in ['facts','hypotheses','results'];}
+   function workbookAvailable(){let c=get(/databases/$(database)/documents/settings/current).data;let slot = session + '-pdf';return ((c.session == 1 && session == 's1') || (c.session == 2 && session == 's2') || (c.session == 3 && session == 's3')) && c.phaseSession == c.session && c.phase >= 6 && c.phase <= 8 && c.get('workbookOpen',false) == true && get(/databases/$(database)/documents/teachingFiles/$(slot)).data.published == true;}
    function validWrite(){return validField() && registeredStudent() && get(memberPath()).data.team == id && workbookAvailable() && request.resource.data.keys().hasAll(['text','revision','at']) && request.resource.data.keys().hasOnly(['text','revision','at']) && request.resource.data.text is string && request.resource.data.text.size() <= 12000 && request.resource.data.revision is int && request.resource.data.at == request.time;}
    allow get: if admin() || (validField() && registeredStudent() && workbookAvailable());
    allow list: if admin();
