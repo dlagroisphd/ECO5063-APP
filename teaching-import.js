@@ -24,10 +24,10 @@ for(let session=1;session<=3;session++) {
  const slot={id,info,button,publish,current:null};slots.push(slot);
  publish.onclick=async()=>{if(busy||!slot.current)return;
   const expected=slot.current, next=expected.published!==true;
-  if(!confirm(next?`Rendre ${expected.name} accessible aux étudiants ?`:`Retirer l’accès à ${expected.name} ? Les copies déjà téléchargées resteront disponibles.`))return;
+  if(!confirm(next?`Rendre ${expected.name} accessible aux étudiants ?`:`Retirer l’accès à ${expected.name} ? Les copies déjà téléchargées resteront disponibles. Si ce PDF est celui de la séance active, le document interactif sera verrouillé et les contributions non enregistrées pourraient être perdues.`))return;
   setBusy(true);try{
    const ref=doc(db,'teachingFiles',id);
-   await runTransaction(db,async tx=>{const snap=await tx.get(ref),d=snap.data();if(!d||d.version!==expected.version||d.published!==expected.published)throw Error('État modifié : actualiser le tableau de bord.');tx.update(ref,{published:next});});
+   await runTransaction(db,async tx=>{const snap=await tx.get(ref),d=snap.data();if(!d||d.version!==expected.version||d.published!==expected.published)throw Error('État modifié : actualiser le tableau de bord.');const settings=doc(db,'settings','current');const c=kind==='pdf'&&!next?(await tx.get(settings)).data():null;tx.update(ref,{published:next});if(c?.session===session&&c.workbookOpen===true)tx.update(settings,{workbookOpen:false});});
    show(slot,(await getDocFromServer(ref)).data());msg.textContent=next?'Document publié.':'Accès retiré.';
   }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}
  };
@@ -38,7 +38,7 @@ for(let session=1;session<=3;session++) {
   if(kind==='pdf'&&new TextDecoder().decode(bytes.slice(0,5))!=='%PDF-')throw Error('PDF invalide');
   if(kind==='drawio'){const xml=new DOMParser().parseFromString(new TextDecoder().decode(bytes),'application/xml');if(xml.querySelector('parsererror')||!['mxfile','mxGraphModel'].includes(xml.documentElement.localName))throw Error('Fichier Draw.io invalide');}
   const ref=doc(db,'teachingFiles',id), old=await getDocFromServer(ref);
-  if(old.exists()&&!confirm('Remplacer ce fichier ? La nouvelle version restera privée.'))return;
+  if(old.exists()&&!confirm('Remplacer ce fichier ? La nouvelle version restera privée. Si ce PDF est celui de la séance active, le document interactif sera verrouillé et les contributions non enregistrées pourraient être perdues.'))return;
   const version=crypto.randomUUID(), count=Math.ceil(bytes.length/SIZE), vr=doc(ref,'versions',version);
   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
   for(let i=0;i<count;i++){
@@ -51,7 +51,7 @@ for(let session=1;session<=3;session++) {
   const reconstructed=new Uint8Array(bytes.length);let offset=0;
   for(let i=0;i<count;i++){const snap=await getDocFromServer(doc(vr,'chunks',String(i).padStart(4,'0')));const part=atob(snap.data().data);for(let j=0;j<part.length;j++)reconstructed[offset++]=part.charCodeAt(j);}
   const check=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',reconstructed)),b=>b.toString(16).padStart(2,'0')).join('');if(offset!==bytes.length||check!==digest)throw Error('Vérification du fichier échouée');
-  await runTransaction(db,async tx=>{const current=await tx.get(ref);if(current.data()?.version!==old.data()?.version)throw Error('Fichier modifié par un autre tuteur');tx.set(vr,{...meta,uploadedAt:serverTimestamp()});tx.set(ref,{...meta,published:false,uploadedAt:serverTimestamp()});});
+  await runTransaction(db,async tx=>{const current=await tx.get(ref);if(current.data()?.version!==old.data()?.version)throw Error('Fichier modifié par un autre tuteur');const settings=doc(db,'settings','current');const c=kind==='pdf'?(await tx.get(settings)).data():null;if(c?.session===session&&c.workbookOpen===true)tx.update(settings,{workbookOpen:false});tx.set(vr,{...meta,uploadedAt:serverTimestamp()});tx.set(ref,{...meta,published:false,uploadedAt:serverTimestamp()});});
   show(slot,{...meta,published:false});msg.textContent='Importation vérifiée (SHA-256).';input.value='';
  }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}};
 }

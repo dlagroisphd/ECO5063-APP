@@ -60,7 +60,7 @@ open.onclick=async()=>{if(!context||!sessions[context.session]||active)return;ac
  const oldStop=stop;const listeners=[];stop=()=>{oldStop?.();for(const unsubscribe of listeners)unsubscribe();};
  for(const ui of sections.values())listeners.push(onSnapshot(ui.ref,{includeMetadataChanges:true},snap=>{if(token!==generation||snap.metadata.fromCache||snap.metadata.hasPendingWrites)return;const data=snap.data()||{text:'',revision:0};ui.receive(data);},e=>{if(token===generation)ui.error(e.message);}));
  status.textContent='Document collectif : les trois champs de votre équipe sont partagés. Les autres équipes sont en lecture seule. Sauvegarde automatique après 5 secondes sans modification. Le bouton Enregistrer reste disponible.';
- }catch(e){if(token===generation){close();status.textContent=e.message;}}};
+ }catch(e){if(token===generation){close();status.textContent=e.code==='permission-denied'?'Accès au document refusé. Vérifiez auprès du tuteur que le PDF de la séance est disponible et que le document interactif est déverrouillé.':e.message;}}};
 function add(q,f,c,parent,label,own){
  const box=document.createElement('section'),h=document.createElement('h3'),msg=document.createElement('p'),preview=document.createElement('div');h.textContent=label;msg.setAttribute('role','status');preview.className='richPreview';box.append(h);parent.append(box);
  const ref=doc(db,'teams',q.team,'workbooks',`s${c.session}`,'shared',f);
