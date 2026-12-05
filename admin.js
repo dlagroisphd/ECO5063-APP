@@ -51,4 +51,17 @@ $('toggleWorkbook').onclick=async()=>{try{await runTransaction(db,async tx=>{con
 
 import './presence-admin.js?v=61bis5';
 
-import './tutor-live.js?v=61bis6';
+// Load optional live monitoring only when requested, independently of authentication.
+const liveButton=$('liveToggle');
+liveButton.onclick=async()=>{
+ liveButton.disabled=true;
+ try{
+  await import('./tutor-live.js?v=61bis6fix1');
+  liveButton.disabled=false;
+  liveButton.onclick();
+ }catch(error){
+  console.error('Suivi en direct :',error);
+  status('Suivi en direct indisponible : '+error.message);
+  liveButton.disabled=false;
+ }
+};
