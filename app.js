@@ -1,5 +1,6 @@
-import {syncCollaborative} from './collaborative.js?v=65ter';
-import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=58';
+import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis';
+import {syncCollaborative} from './collaborative.js?v=66bis';
+import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=66bis';
 import {syncTeachingDocuments} from './teaching-student.js?v=58';
 import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
@@ -7,7 +8,7 @@ import {doc,onSnapshot,runTransaction,getDoc,serverTimestamp} from 'https://www.
 let busy=false;
 let metadata={}; let loadedResources={};
 let stops=[],member=null,config=null,team=null,allowed=false;
-function render(){ syncCollaborative(allowed && member ? auth.currentUser?.uid : null,member,config); renderPhases(config,!!(allowed && member)); syncTeachingDocuments(allowed && member ? auth.currentUser?.uid : null); $('registration').hidden=!allowed||!!member; $('joinForm').querySelector('button').disabled=config?.teamsLocked===true; $('dashboard').hidden=!allowed||!member; $('archives').hidden=!allowed||!member; if(member){$('identity').textContent=member.name;$('assignment').textContent=`Équipe ${member.team} — Panneau ${(Number(config?.session||1)-1)*3+Number(member.team)}`;$('budget').textContent=`Crédits documentaires : ${team?.credits??'…'}/3`;renderArchives();}}
+function render(){ syncCollaborative(allowed && member ? auth.currentUser?.uid : null,member,config); renderPhases(config,!!(allowed && member)); syncTeachingDocuments(allowed && member ? auth.currentUser?.uid : null); $('registration').hidden=!allowed||!!member; $('joinForm').querySelector('button').disabled=config?.teamsLocked===true; $('dashboard').hidden=!allowed||!member; $('archives').hidden=!allowed||!member; if(member){$('identity').textContent=member.name;$('assignment').textContent=`Équipe ${member.team} — ${panel(config,member.team)?"Panneau "+panel(config,member.team):"Panneau en attente d’attribution"}`;$('budget').textContent=`Crédits documentaires : ${team?.credits??'…'}/3`;renderArchives();}}
 $('loginForm').onsubmit=async e=>{e.preventDefault();try{const code=$('code').value.trim().toUpperCase();if(!/^ASTRO-(0[1-9]|1[0-2])$/.test(code))throw Error('Code de test inconnu');await signInWithEmailAndPassword(auth,code.toLowerCase()+'@example.invalid',code+'-test');status('');}catch(e){fail(e)}};
 $('logout').onclick=()=>signOut(auth).catch(fail);
 onAuthStateChanged(auth,u=>{stops.forEach(f=>f());stops=[];member=null;team=null;config=null;allowed=false;metadata={};loadedResources={};$('login').hidden=!!u;$('logout').hidden=!u;render();if(!u)return;let teamStop=()=>{};stops.push(()=>teamStop());stops.push(onSnapshot(doc(db,'allowed',u.uid),s=>{allowed=s.exists();render();if(!allowed)status('Compte non autorisé.');},fail));stops.push(onSnapshot(doc(db,'settings','current'),s=>{config=s.data();render()},fail));stops.push(onSnapshot(doc(db,'members',u.uid),s=>{member=s.data()||null;teamStop();team=null;if(member)teamStop=onSnapshot(doc(db,'teams',member.team),t=>{team=t.data();render()},fail);render()},fail));});
@@ -17,12 +18,13 @@ function renderArchives(){
  const root=$('archives');root.replaceChildren();
  if(!member || !team || !config)return;
  const currentUid=auth.currentUser?.uid;
- const panel=(Number(config.session)-1)*3+Number(member.team);
+ const assigned=panel(config,member.team);
  const current=document.createElement('section');root.append(current);
  const heading=document.createElement('h2');heading.textContent='Archives de la séance en cours';current.append(heading);
  const notice=document.createElement('p');notice.id='archiveNotice';notice.textContent=archiveMessage(config);current.append(notice);
- for(let n=1;n<=3;n++){
-  const key=`p${panel}a${n}`, revealed=(team.revealed||[]).includes(key);
+ if(!assigned)notice.textContent="Attributions non verrouillées.";
+ for(let n=1;assigned&&n<=3;n++){
+  const key=`p${assigned}a${n}`, revealed=(team.revealed||[]).includes(key);
   const box=document.createElement('div'), title=document.createElement('p'), button=document.createElement('button');
   title.textContent=`Archive ${n} — ${metadata[key]?.label||'Chargement…'}`;box.append(title);
   if(metadata[key]){const d=document.createElement('p');d.textContent=metadata[key].description;box.append(d);}else if(!metadata[key]){metadata[key]={label:'Chargement…',description:''};getDoc(doc(db,'archiveMetadata',key)).then(s=>{if(auth.currentUser?.uid!==currentUid)return;metadata[key]=s.exists()?s.data():{label:'Non configurée'};renderArchives();}).catch(fail);}
@@ -50,8 +52,8 @@ async function openArchive(key,revealed){
  const uid=auth.currentUser.uid,id=member.team,t=doc(db,'teams',id);
  if(!revealed)await runTransaction(db,async tx=>{
   const [ts,ms,cs]=await Promise.all([tx.get(t),tx.get(doc(db,'members',uid)),tx.get(doc(db,'settings','current'))]);
-  const d=ts.data(),list=d.revealed||[],panel=(cs.data().session-1)*3+Number(id);
-  if(ms.data().team!==id||!['1','2','3'].some(n=>key===`p${panel}a${n}`))throw Error('Équipe ou séance modifiée');
+  const d=ts.data(),list=d.revealed||[],assigned=panel(cs.data(),id);
+  if(ms.data().team!==id||!['1','2','3'].some(n=>key===`p${assigned}a${n}`))throw Error('Équipe ou séance modifiée');
   if(list.includes(key))return;
   if(!archiveAccess(cs.data()).open)throw Error('Archives verrouillées');
   if(d.credits<=0)throw Error('Aucun crédit restant');
