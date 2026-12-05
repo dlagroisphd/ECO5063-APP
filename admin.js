@@ -37,7 +37,7 @@ $('resetArchives').onclick=async()=>{if(!confirm('Effacer toutes les révélatio
 $('toggleTeams').onclick=async()=>{try{if(config.teamsLocked===true && !confirm('Autoriser exceptionnellement les changements d’équipe ?'))return;await updateDoc(doc(db,'settings','current'),{teamsLocked:config.teamsLocked!==true,...(config.teamsLocked===true?{archivesOpen:false,archiveMode:'locked'}:{})});}catch(e){fail(e)}};
 $('importCatalogue').onclick=async()=>{try{const file=$('catalogue').files[0];if(!file)throw Error('Choisir le catalogue JSON privé');const data=JSON.parse(await file.text());const batch=writeBatch(db);for(let p=1;p<=9;p++)for(let a=1;a<=3;a++){const k=`p${p}a${a}`,m=data.archiveMetadata[k],r=data.archiveResources[k];if(!m?.label||!m.description||!r?.title||!r.source||!r.reading||new URL(r.url).protocol!=='https:')throw Error('Archive invalide : '+k);batch.set(doc(db,'archiveMetadata',k),m);batch.set(doc(db,'archiveResources',k),r);}await batch.commit();status('27 archives importées.');}catch(e){fail(e)}};
 
-import './teaching-import.js?v=65ter';
+import './teaching-import.js?v=66fix1';
 
 initPhaseControls();
 

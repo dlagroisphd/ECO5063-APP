@@ -1,16 +1,17 @@
 import {auth,db,$} from './common.js';
-import {doc,getDocFromServer,writeBatch,serverTimestamp,runTransaction} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
+import {doc,getDocFromServer,writeBatch,serverTimestamp,runTransaction,onSnapshot} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const SIZE=500000, MAX=20000000;
 const root=$('fileSlots'), msg=$('fileStatus');
 let busy=false;
 const slots=[];
 function show(slot,d){
  slot.current=d||null;
+ slot.verified=true;
  slot.info.textContent=d?`${d.name} — ${d.count} fragment(s) — ${d.published===true?'accessible aux étudiants':'privé'}`:'Aucun fichier importé';
  slot.publish.textContent=d?.published===true?'Retirer l’accès':'Rendre disponible';
- slot.publish.disabled=busy||!d;
+ slot.publish.disabled=busy||!d||!slot.verified;
 }
-function setBusy(value){busy=value;for(const s of slots){s.button.disabled=value;s.publish.disabled=value||!s.current;}}
+function setBusy(value){busy=value;for(const s of slots){s.button.disabled=value;s.publish.disabled=value||!s.current||!s.verified;}}
 
 for(let session=1;session<=3;session++) {
  const group=document.createElement('div'), heading=document.createElement('h3'), columns=document.createElement('div');
@@ -21,14 +22,14 @@ for(let session=1;session<=3;session++) {
  box.className='teaching-slot'; label.textContent=kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io';
  input.type='file';input.accept='.'+kind;label.append(input);button.textContent='Importer / remplacer';button.type='button';info.textContent='État non vérifié';box.append(label,button,info);columns.append(box);
  const publish=document.createElement('button');publish.type='button';publish.textContent='Rendre disponible';publish.disabled=true;box.append(publish);
- const slot={id,info,button,publish,current:null};slots.push(slot);
- publish.onclick=async()=>{if(busy||!slot.current)return;
+ const slot={id,info,button,publish,current:null,verified:false};slots.push(slot);
+ publish.onclick=async()=>{if(busy||!slot.current||!slot.verified)return;
   const expected=slot.current, next=expected.published!==true;
   if(!confirm(next?`Rendre ${expected.name} accessible aux étudiants ?`:`Retirer l’accès à ${expected.name} ? Les copies déjà téléchargées resteront disponibles. Si ce PDF est celui de la séance active, le document interactif sera verrouillé et les contributions non enregistrées pourraient être perdues.`))return;
   setBusy(true);try{
    const ref=doc(db,'teachingFiles',id);
    await runTransaction(db,async tx=>{const snap=await tx.get(ref),d=snap.data();if(!d||d.version!==expected.version||d.published!==expected.published)throw Error('État modifié : actualiser le tableau de bord.');const settings=doc(db,'settings','current');const c=kind==='pdf'&&!next?(await tx.get(settings)).data():null;tx.update(ref,{published:next});if(c?.session===session&&c.workbookOpen===true)tx.update(settings,{workbookOpen:false});});
-   show(slot,(await getDocFromServer(ref)).data());msg.textContent=next?'Document publié.':'Accès retiré.';
+   show(slot,{...expected,published:next});msg.textContent=next?'Document publié.':'Accès retiré.';
   }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}
  };
  button.onclick=async()=>{if(busy)return;const file=input.files[0];if(!file){msg.textContent='Choisir un fichier.';return;}setBusy(true);try{
@@ -56,4 +57,12 @@ for(let session=1;session<=3;session++) {
  }catch(e){msg.textContent=e.message||String(e);}finally{setBusy(false);}};
 }
 }
-const observer=new MutationObserver(async()=>{if($('dashboard').hidden)return;for(const s of slots){try{const snap=await getDocFromServer(doc(db,'teachingFiles',s.id));const d=snap.data();show(s,d);}catch(e){s.info.textContent=e.message;}}});observer.observe($('dashboard'),{attributes:true,attributeFilter:['hidden']});
+let subscriptions=[];
+function stopWatching(){subscriptions.forEach(stop=>stop());subscriptions=[];for(const slot of slots){slot.current=null;slot.verified=false;slot.info.textContent='État non vérifié';slot.publish.disabled=true;}}
+function watchFiles(){if($('dashboard').hidden){stopWatching();return;}if(subscriptions.length)return;
+ for(const slot of slots){subscriptions.push(onSnapshot(doc(db,'teachingFiles',slot.id),{includeMetadataChanges:true},snap=>{
+  if(snap.metadata.fromCache||snap.metadata.hasPendingWrites){slot.verified=false;slot.publish.disabled=true;slot.info.textContent='Disponibilité en cours de vérification…';return;}
+  show(slot,snap.data());
+ },e=>{slot.verified=false;slot.publish.disabled=true;slot.info.textContent='État non confirmé : '+e.message;}));}
+}
+const observer=new MutationObserver(watchFiles);observer.observe($('dashboard'),{attributes:true,attributeFilter:['hidden']});watchFiles();
