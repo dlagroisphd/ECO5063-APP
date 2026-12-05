@@ -29,14 +29,14 @@ service cloud.firestore {
   match /settings/current {allow read: if admin() || student(); allow write: if admin();}
   match /members/{uid}{
    allow read: if admin() || (student() && request.auth.uid==uid);
-   allow create: if student() && get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team in ['1','2','3'] && getAfter(teamPath(request.resource.data.team)).data.count==get(teamPath(request.resource.data.team)).data.count+1;
-   allow update: if admin() && (request.resource.data.team == resource.data.team || get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false); allow delete: if admin() && get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false;
+   allow create: if student() && get(/databases/$(database)/documents/settings/current).data.get('teamsLocked',false) == false && get(/databases/$(database)/documents/settings/current).data.get('resetting',false)==false && request.auth.uid==uid && request.resource.data.keys().hasOnly(['name','team']) && request.resource.data.name is string && request.resource.data.name.size()>0 && request.resource.data.name.size()<=100 && request.resource.data.team == '';
+   allow update, delete: if admin();
   }
   function assignmentLocked(c){
     let a=c.get('panelAssignments',{}).get('s'+string(c.session),{});
     let p=a.get('panels',{});
     let allowed=[(c.session-1)*3+1,(c.session-1)*3+2,(c.session-1)*3+3];
-    return c.session in [1,2,3] && a.get('locked',false)==true && p.get('1',0) in allowed && p.get('2',0) in allowed && p.get('3',0) in allowed && p['1']!=p['2'] && p['1']!=p['3'] && p['2']!=p['3'];
+    return c.get('teamsLocked',false)==true && c.get('resetting',false)==false && c.session in [1,2,3] && a.get('locked',false)==true && p.get('1',0) in allowed && p.get('2',0) in allowed && p.get('3',0) in allowed && p['1']!=p['2'] && p['1']!=p['3'] && p['2']!=p['3'];
   }
   function validArchive(id,key){
     let c=get(/databases/$(database)/documents/settings/current).data;
@@ -92,7 +92,7 @@ service cloud.firestore {
   }
   match /teams/{id}{
    allow read: if admin() || student();
-   allow update: if admin() || (student() && id in ['1','2','3'] && !exists(memberPath()) && existsAfter(memberPath()) && getAfter(memberPath()).data.team==id && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['count']) && request.resource.data.count==resource.data.count+1 && request.resource.data.count<=cap(id)) || reveal(id);
+   allow update: if admin() || reveal(id);
    allow create,delete: if admin();
    match /history/{key} {
     allow read, delete: if admin();

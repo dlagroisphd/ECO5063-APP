@@ -1,4 +1,4 @@
-import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis';
+import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {sessions} from './session-map.js?v=65';
 import {auth,db,$} from './common.js';
 import {doc,onSnapshot,getDocFromServer} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
