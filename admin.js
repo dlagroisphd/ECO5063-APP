@@ -1,5 +1,5 @@
-import {syncTutorTurn,stopTutorTurn} from "./diagram-turn.js?v=66quinquies4fix5";
-import {diagramSession,clearDiagrams,diagramHasDraft} from './diagram-admin.js?v=66quinquies4fix5';
+import {syncTutorTurn,stopTutorTurn} from "./diagram-turn.js?v=66quinquies4fix6";
+import {diagramSession,clearDiagrams,diagramHasDraft} from './diagram-admin.js?v=66quinquies4fix6';
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {renderPhases,initPhaseControls,archiveAccess,archiveMessage} from './phases-admin.js?v=66quater';
 import {auth,db,$,status,fail} from './common.js';
