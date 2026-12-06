@@ -27,7 +27,7 @@ async function persist(n,manual=false){
 
 const status=t=>$('diagramStatus').textContent=t;
 export const diagramHasDraft=()=>[...drafts.keys()].some(dirty)||pending.size>0||!!frame;
-function controls(){ $('diagramOpen').disabled=!writable||!session||!!frame; $('diagramClose').disabled=!frame; $('diagramFull').disabled=!loaded; $('diagramDownload').disabled=!drafts.has(session); $('diagramSave').disabled=!loaded||(!!capture||actionBusy); $('diagramClose').disabled=!frame||(!!capture||actionBusy); $('diagramDownload').disabled=(!!capture||actionBusy)||!drafts.has(session); }
+function controls(){ $('diagramOpen').disabled=!writable||!session||!!frame; $('diagramClose').disabled=!frame; $('diagramFull').disabled=!loaded; $('diagramDownload').disabled=!drafts.has(session); $('diagramClose').disabled=!frame||(!!capture||actionBusy); $('diagramDownload').disabled=(!!capture||actionBusy)||!drafts.has(session); }
 function close(){if(capture){clearTimeout(capture.timeout);capture.reject(Error('Éditeur fermé avant réception du XML.'));capture=null;}generation++;clearTimeout(timer);frame?.remove();frame=null;loaded=false;initial='';controls();}
 export function clearDiagrams(){close();for(const t of delays.values())clearTimeout(t);delays.clear();drafts.clear();saved.clear();revisions.clear();session=0;writable=false;lease=null;controls();status('');$('diagramSession').textContent='';}
 export function diagramSession(n){n=Number(n);if(!templates[n]||n===session)return;const old=session;if(old&&dirty(old))persist(old);close();session=n;$('diagramSession').textContent=`Séance ${n} — ${n===1?'gabarit initial':'extension indépendante (pilote)'}`;status(drafts.has(n)?'Diagramme local disponible.':'Gabarit prêt à ouvrir.');controls();}
@@ -41,11 +41,10 @@ async function guardedSave(closeAfter=false){
  if(actionBusy||!loaded)return false;
  const n=session, token=generation;actionBusy=true;controls();
  try{const ok=await saveCurrent();if(!ok||n!==session||token!==generation)return false;
- if(dirty(n)){status('Des modifications supplémentaires sont en attente. Enregistrez de nouveau.');return false;}
+ if(dirty(n)){status('Des modifications supplémentaires sont en attente. Réessayez de fermer après la sauvegarde automatique.');return false;}
  if(closeAfter){close();status('Éditeur fermé — dernier XML reçu enregistré dans Firebase.');}return true;
  }finally{actionBusy=false;controls();}
 }
-$('diagramSave').onclick=()=>guardedSave();
 $('diagramClose').onclick=()=>guardedSave(true);
 $('diagramDownload').onclick=async()=>{let xml;try{xml=loaded?await captureXml():drafts.get(session);}catch(e){status('Téléchargement annulé : '+e.message);return;}if(!xml)return;const url=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download=`ECO5063-seance${session}-brouillon.drawio`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('diagramFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('diagramHost').requestFullscreen();}catch(e){status('Plein écran indisponible : '+e.message);}};
