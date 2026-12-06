@@ -1,4 +1,4 @@
-import {syncTutorTurn} from "./diagram-turn.js?v=66quinquies4";
+import {syncTutorTurn} from "./diagram-turn.js?v=66quinquies4fix2";
 import {diagramSession,clearDiagrams,diagramHasDraft} from './diagram-admin.js?v=66quinquies4';
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {renderPhases,initPhaseControls,archiveAccess,archiveMessage} from './phases-admin.js?v=66quater';

@@ -1,4 +1,4 @@
-import {syncStudentTurn} from "./diagram-turn.js?v=66quinquies4";
+import {syncStudentTurn} from "./diagram-turn.js?v=66quinquies4fix2";
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {syncCollaborative} from './collaborative.js?v=66bis';
 import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=66bis-revised2';
