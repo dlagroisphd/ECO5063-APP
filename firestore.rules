@@ -6,7 +6,6 @@ service cloud.firestore {
   function student(){return signed() && exists(/databases/$(database)/documents/allowed/$(request.auth.uid));}
   function memberPath(){return /databases/$(database)/documents/members/$(request.auth.uid);}
   function teamPath(id){return /databases/$(database)/documents/teams/$(id);}
-  function cap(id){let n=get(/databases/$(database)/documents/settings/current).data.total; let r = n % 3; return int((n - r) / 3) + (((id == '1' && r >= 1) || (id == '2' && r >= 2)) ? 1 : 0);}
   // V3.0 étape 50 : seuls les documents publiés et leur version active.
   function registeredStudent(){return student() && exists(memberPath());}
   function activeTeachingVersion(slot, version){
@@ -23,6 +22,12 @@ service cloud.firestore {
      allow list, write: if admin();
     }
    }
+  }
+  match /conceptMaps/{session} {
+   allow read, delete: if admin() && session in ['s1','s2','s3'];
+   function validMap(){return admin() && session in ['s1','s2','s3'] && request.resource.data.keys().hasOnly(['xml','revision','at']) && request.resource.data.xml is string && request.resource.data.xml.size() <= 800000 && request.resource.data.revision is int && request.resource.data.at == request.time && get(/databases/$(database)/documents/settings/current).data.get('resetting',false)==false;}
+   allow create: if validMap() && request.resource.data.revision == 1;
+   allow update: if validMap() && request.resource.data.revision == resource.data.revision + 1;
   }
   match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /allowed/{uid}{allow get: if signed() && request.auth.uid==uid;}

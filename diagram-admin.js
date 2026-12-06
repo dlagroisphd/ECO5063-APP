@@ -1,19 +1,35 @@
+import {db} from './common.js';
+import {doc,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const $=id=>document.getElementById(id);
 const origin='https://embed.diagrams.net';
 const templates={1:'Seance1_carte_conceptuelle.drawio',2:'Seance2_extension.drawio',3:'Seance3_extension.drawio'};
 let session=0,frame=null,loaded=false,initial='',timer=null,generation=0;
-const drafts=new Map();
+const drafts=new Map(), revisions=new Map(), saved=new Map(), pending=new Map(), delays=new Map();
+const ref=n=>doc(db,'conceptMaps','s'+n);
+const dirty=n=>drafts.has(n)&&drafts.get(n)!==saved.get(n);
+function schedule(n){clearTimeout(delays.get(n));delays.set(n,setTimeout(()=>persist(n),5000));}
+async function persist(n){
+ clearTimeout(delays.get(n));if(pending.has(n))return pending.get(n);if(!dirty(n))return true;
+ const xml=drafts.get(n),revision=revisions.get(n)||0;
+ const job=(async()=>{try{if(new TextEncoder().encode(xml).length>800000)throw Error('Diagramme trop volumineux (800 ko). Téléchargez une copie.');
+ await runTransaction(db,async tx=>{const r=ref(n),snap=await tx.get(r);if((snap.data()?.revision||0)!==revision)throw Error('Une autre version existe sur le serveur. Téléchargez votre brouillon avant de recharger.');tx.set(r,{xml,revision:revision+1,at:serverTimestamp()});});
+ revisions.set(n,revision+1);saved.set(n,xml);if(session===n){status(dirty(n)?'Modifications en attente…':'Enregistré dans Firebase à '+new Date().toLocaleTimeString('fr-CA'));if(!dirty(n))send({action:'status',message:'Enregistré dans Firebase',modified:false});}return true;
+ }catch(e){if(session===n)status('Échec de sauvegarde : '+e.message+' — brouillon local conservé.');return false;}})();
+ pending.set(n,job);const ok=await job;pending.delete(n);if(ok&&dirty(n))schedule(n);return ok;
+}
+
 const status=t=>$('diagramStatus').textContent=t;
-export const diagramHasDraft=()=>drafts.size>0;
-function controls(){ $('diagramOpen').disabled=!session||!!frame; $('diagramClose').disabled=!frame; $('diagramFull').disabled=!loaded; $('diagramDownload').disabled=!drafts.has(session); }
+export const diagramHasDraft=()=>[...drafts.keys()].some(dirty)||pending.size>0;
+function controls(){ $('diagramOpen').disabled=!session||!!frame; $('diagramClose').disabled=!frame; $('diagramFull').disabled=!loaded; $('diagramDownload').disabled=!drafts.has(session); $('diagramSave').disabled=!drafts.has(session); }
 function close(){generation++;clearTimeout(timer);frame?.remove();frame=null;loaded=false;initial='';controls();}
-export function clearDiagrams(){close();drafts.clear();session=0;controls();status('');$('diagramSession').textContent='';}
-export function diagramSession(n){n=Number(n);if(!templates[n]||n===session)return;close();session=n;$('diagramSession').textContent=`Séance ${n} — ${n===1?'gabarit initial':'extension indépendante (pilote)'}`;status(drafts.has(n)?'Brouillon temporaire disponible.':'Gabarit prêt à ouvrir.');controls();}
+export function clearDiagrams(){close();for(const t of delays.values())clearTimeout(t);delays.clear();drafts.clear();saved.clear();revisions.clear();session=0;controls();status('');$('diagramSession').textContent='';}
+export function diagramSession(n){n=Number(n);if(!templates[n]||n===session)return;const old=session;if(old&&dirty(old))persist(old);close();session=n;$('diagramSession').textContent=`Séance ${n} — ${n===1?'gabarit initial':'extension indépendante (pilote)'}`;status(drafts.has(n)?'Diagramme local disponible.':'Gabarit prêt à ouvrir.');controls();}
 function validXml(xml){if(typeof xml!=='string'||xml.length>5000000)return false;const d=new DOMParser().parseFromString(xml,'application/xml');return !d.querySelector('parsererror')&&['mxfile','mxGraphModel'].includes(d.documentElement.localName);}
 function send(message){frame?.contentWindow?.postMessage(JSON.stringify(message),origin);}
-$('diagramOpen').onclick=async()=>{if(frame||!session)return;const token=++generation,n=session;$('diagramOpen').disabled=true;status('Chargement du gabarit…');try{let xml=drafts.get(n);if(!xml){const r=await fetch(new URL('diagram-templates/'+templates[n],import.meta.url));if(!r.ok)throw Error('Gabarit inaccessible : '+r.status);xml=await r.text();}if(token!==generation)return;if(!validXml(xml))throw Error('Gabarit XML invalide.');initial=xml;frame=document.createElement('iframe');frame.className='diagramFrame';frame.title='Éditeur Draw.io — séance '+n;frame.src=origin+'/?embed=1&proto=json&spin=1&libraries=1&lang=fr&saveAndExit=0&noExitBtn=1';$('diagramMount').append(frame);controls();status('Connexion à diagrams.net…');timer=setTimeout(()=>{if(!loaded&&token===generation){close();status('Éditeur inaccessible ou bloqué. Réessayez.');}},30000);}catch(e){if(token===generation){close();status(e.message);}}};
-window.addEventListener('message',e=>{if(e.origin!==origin||!frame||e.source!==frame.contentWindow)return;let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch{return;}if(!m)return;if(m.event==='init'&&!loaded){send({action:'load',xml:initial,autosave:1});loaded=true;clearTimeout(timer);controls();status('Éditeur connecté — modifications temporaires uniquement.');}else if(loaded&&(m.event==='autosave'||m.event==='save')){if(!validXml(m.xml)){status('Brouillon XML invalide ou trop volumineux ; copie précédente conservée.');return;}drafts.set(session,m.xml);controls();status('Brouillon reçu dans cet onglet à '+new Date().toLocaleTimeString('fr-CA')+' — non enregistré dans Firebase.');if(m.event==='save')send({action:'status',message:'Brouillon temporaire reçu',modified:false});}});
-$('diagramClose').onclick=()=>{if(confirm('Fermer l’éditeur ? Seul le dernier brouillon reçu est conservé dans cet onglet.')){close();status('Éditeur fermé.');}};
+$('diagramOpen').onclick=async()=>{if(frame||!session)return;const token=++generation,n=session;$('diagramOpen').disabled=true;status('Chargement du gabarit…');try{let xml=drafts.get(n);if(!dirty(n)){const snap=await getDocFromServer(ref(n));if(token!==generation)return;revisions.set(n,snap.data()?.revision||0);xml=snap.data()?.xml; if(xml){drafts.set(n,xml);saved.set(n,xml);}else{drafts.delete(n);saved.delete(n);}}if(!xml){const r=await fetch(new URL('diagram-templates/'+templates[n],import.meta.url));if(!r.ok)throw Error('Gabarit inaccessible : '+r.status);xml=await r.text();}if(token!==generation)return;if(!validXml(xml))throw Error('Gabarit XML invalide.');initial=xml;drafts.set(n,xml);if(!saved.has(n))saved.set(n,xml);frame=document.createElement('iframe');frame.className='diagramFrame';frame.title='Éditeur Draw.io — séance '+n;frame.src=origin+'/?embed=1&proto=json&spin=1&libraries=1&lang=fr&saveAndExit=0&noExitBtn=1';$('diagramMount').append(frame);controls();status('Connexion à diagrams.net…');timer=setTimeout(()=>{if(!loaded&&token===generation){close();status('Éditeur inaccessible ou bloqué. Réessayez.');}},30000);}catch(e){if(token===generation){close();status(e.message);}}};
+window.addEventListener('message',e=>{if(e.origin!==origin||!frame||e.source!==frame.contentWindow)return;let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch{return;}if(!m)return;if(m.event==='init'&&!loaded){send({action:'load',xml:initial,autosave:1});loaded=true;clearTimeout(timer);controls();status('Éditeur connecté — sauvegarde automatique après 5 secondes.');}else if(loaded&&(m.event==='autosave'||m.event==='save')){if(!validXml(m.xml)){status('Brouillon XML invalide ou trop volumineux ; copie précédente conservée.');return;}drafts.set(session,m.xml);controls();status(dirty(session)?'Modifications en attente de sauvegarde…':'Diagramme à jour.');if(m.event==='save')persist(session);else if(dirty(session))schedule(session);}});
+$('diagramSave').onclick=()=>persist(session);
+$('diagramClose').onclick=async()=>{const n=session;if(await persist(n)&&n===session){close();status('Éditeur fermé — diagramme conservé.');}};
 $('diagramDownload').onclick=()=>{const xml=drafts.get(session);if(!xml)return;const url=URL.createObjectURL(new Blob([xml],{type:'application/xml'}));const a=document.createElement('a');a.href=url;a.download=`ECO5063-seance${session}-brouillon.drawio`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);};
 $('diagramFull').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await $('diagramHost').requestFullscreen();}catch(e){status('Plein écran indisponible : '+e.message);}};
-window.addEventListener('beforeunload',e=>{if(drafts.size||frame){e.preventDefault();e.returnValue='';}});
+window.addEventListener('beforeunload',e=>{if(diagramHasDraft()){e.preventDefault();e.returnValue='';}});
