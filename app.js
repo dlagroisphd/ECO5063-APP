@@ -1,4 +1,4 @@
-import {syncSummary} from './shared-summary.js?v=49';
+import {syncSummary} from './shared-summary.js?v=49fix1';
 import {syncStudentTurn} from "./diagram-turn.js?v=66quinquies4fix7";
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {syncCollaborative} from './collaborative.js?v=49';
