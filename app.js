@@ -2,7 +2,7 @@ import {syncStudentTurn} from "./diagram-turn.js?v=66quinquies4fix7";
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {syncCollaborative} from './collaborative.js?v=66bis';
 import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=66bis-revised2';
-import {syncTeachingDocuments} from './teaching-student.js?v=58';
+import {syncTeachingDocuments} from './teaching-student.js?v=66quinquies4fix8';
 import {auth,db,$,status,fail} from './common.js';
 import {signInWithEmailAndPassword,onAuthStateChanged,signOut} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js';
 import {doc,onSnapshot,runTransaction,getDoc,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';

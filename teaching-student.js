@@ -19,7 +19,7 @@ function render(){
  if(!ready){root.textContent='Vérification de la disponibilité…';return;}
  for(let session=1;session<=3;session++){
   const group=document.createElement('div'),h=document.createElement('h3');h.textContent=`Séance ${session}`;group.append(h);root.append(group);
-  for(const kind of ['pdf','drawio']){
+  for(const kind of ['pdf']){
 
    const id=`s${session}-${kind}`,d=files.get(id),line=document.createElement('p'),b=document.createElement('button');
    const label=kind==='pdf'?'Dossier PDF':'Carte conceptuelle Draw.io';
