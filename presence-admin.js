@@ -20,7 +20,11 @@ export async function execute(sync,verifyOnly=false){
   if(!verifyOnly)await update(root,{presenceMembers:roster,presenceRoster:index,presence:null});
   const check=(await get(ref(rtdb,'presenceMembers'))).val()||{};
   if(Object.keys(check).length!==Object.keys(roster).length||Object.entries(roster).some(([k,v])=>check[k]?.team!==v.team||check[k]?.name!==v.name))throw Error('Vérification de la copie échouée.');
-  const actual=(await get(ref(rtdb,'presenceRoster'))).val()||{}; if(Object.keys(actual).length!==Object.keys(index).length||Object.entries(index).some(([t,v])=>Object.keys(actual[t]||{}).length!==Object.keys(v).length||Object.keys(v).some(k=>actual[t]?.[k]!==true)))throw Error('Index des équipes non synchronisé.');
+  for(const t of ['1','2','3']){
+   const actual=(await get(ref(rtdb,'presenceRoster/'+t))).val()||{};
+   const expected=index[t]||{};
+   if(Object.keys(actual).length!==Object.keys(expected).length||Object.keys(expected).some(k=>actual[k]!==true))throw Error('Index de l’équipe '+t+' non synchronisé.');
+  }
   out.textContent=`${Object.keys(roster).length} inscriptions synchronisées et vérifiées.`;return true;
  }catch(e){out.textContent='Permissions non confirmées : '+(e.message||String(e));return false;}finally{buttons.forEach(b=>b.disabled=false);}
 }

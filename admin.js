@@ -61,7 +61,7 @@ function renderWorkbook(){
 }
 $('toggleWorkbook').onclick=async()=>{if(workbookBusy)return;const expectedSession=config.session,expectedOpen=config.workbookOpen===true;if(expectedOpen&&!confirm('Verrouiller le document ? Les contributions non enregistrées risquent d’être perdues.'))return;workbookBusy=true;renderWorkbook();try{if(!expectedOpen&&!(await syncPresence(true,true)))throw Error('Permissions collaboratives non confirmées : synchronisez-les dans Constitution des équipes.');await runTransaction(db,async tx=>{const ref=doc(db,'settings','current'),s=await tx.get(ref),c=s.data();if(c.session!==expectedSession||(c.workbookOpen===true)!==expectedOpen)throw Error('Configuration modifiée : réessayez.');if(!expectedOpen){if(!locked(c)||![1,2,3].includes(c.session)||c.phaseSession!==c.session||c.phase<6||c.phase>8)throw Error('Phase 6 à 8 de la séance active requise.');const pdf=await tx.get(doc(db,'teachingFiles',`s${c.session}-pdf`));if(pdf.data()?.published!==true)throw Error('Rendez d’abord le PDF de la séance active disponible dans Documents pédagogiques.');}tx.update(ref,{workbookOpen:!expectedOpen});});}catch(e){fail(e)}finally{workbookBusy=false;renderWorkbook();}};
 
-import {execute as syncPresence} from './presence-admin.js?v=66ter';
+import {execute as syncPresence} from './presence-admin.js?v=66ter-fix1';
 
 // Load optional live monitoring only when requested, independently of authentication.
 const liveButton=$('liveToggle');
