@@ -23,10 +23,21 @@ service cloud.firestore {
     }
    }
   }
+  function logPath(session){return /databases/$(database)/documents/conceptMapLogs/$(session);}
+  function mapPath(session){return /databases/$(database)/documents/conceptMaps/$(session);}
+  function logSlot(rev){return 'r'+string(rev % 4);}
+  function validLogEntry(e,rev){return e is map && e.keys().hasOnly(['revision','at','uid','tutor']) && e.revision==rev && e.at==request.time && e.uid==request.auth.uid && e.tutor==admin();}
+  function matchingLog(session,rev){return validLogEntry(getAfter(logPath(session)).data[logSlot(rev)],rev);}
+  match /conceptMapLogs/{session} {
+   allow get, delete: if admin() && session in ['s1','s2','s3'];
+   function validLog(){let m=getAfter(mapPath(session)).data;let rev=m.revision;let slot=logSlot(rev);return mapWriter(session) && session in ['s1','s2','s3'] && m.at==request.time && request.resource.data.keys().hasOnly(['r0','r1','r2','r3']) && validLogEntry(request.resource.data[slot],rev);}
+   allow create: if validLog() && request.resource.data.keys().size()==1;
+   allow update: if validLog() && request.resource.data.diff(resource.data).affectedKeys().hasOnly([logSlot(getAfter(mapPath(session)).data.revision)]);
+  }
   match /conceptMaps/{session} {
    allow delete: if admin() && session in ['s1','s2','s3'];
    allow get: if admin() || (registeredStudent() && mapVisible(session));
-   function validMap(){return mapWriter(session) && session in ['s1','s2','s3'] && request.resource.data.keys().hasOnly(['xml','revision','at']) && request.resource.data.xml is string && request.resource.data.xml.size() <= 800000 && request.resource.data.revision is int && request.resource.data.at == request.time && get(/databases/$(database)/documents/settings/current).data.get('resetting',false)==false;}
+   function validMap(){return mapWriter(session) && session in ['s1','s2','s3'] && request.resource.data.keys().hasOnly(['xml','revision','at']) && request.resource.data.xml is string && request.resource.data.xml.size() <= 800000 && request.resource.data.revision is int && request.resource.data.at == request.time && matchingLog(session,request.resource.data.revision) && get(/databases/$(database)/documents/settings/current).data.get('resetting',false)==false;}
    allow create: if validMap() && request.resource.data.revision == 1;
    allow update: if validMap() && request.resource.data.revision == resource.data.revision + 1;
   }

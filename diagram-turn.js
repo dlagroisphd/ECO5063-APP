@@ -1,5 +1,5 @@
 import {auth,db} from './common.js';
-import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=66quinquies4fix6';
+import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=66quinquies4fix7';
 import {locked,ids} from './assignments.js?v=66bis-revised2';
 import {doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const $=id=>document.getElementById(id), settings=doc(db,'settings','current');
@@ -9,11 +9,12 @@ const order=c=>ids.slice().sort((a,b)=>c.panelAssignments['s'+c.session].panels[
 const sameTurn=(a,b)=>a===b||!!a&&!!b&&["session","owner","index","token","released","resumeTeam"].every(k=>a[k]===b[k]);
 let cfg=null, roster=[], busy=false, startAttempt="", studentUid=null, studentMember=null;
 function describe(c,t){if(!t)return 'Carte non ouverte.';if(t.owner==='closed')return 'Carte terminée — lecture seule.';if(t.owner==='tutor')return 'Main au tuteur.'+(t.resumeTeam?' Tour de l’équipe '+t.resumeTeam+' suspendu.':'');return `Tour de l’équipe ${t.owner} — panneau ${c.panelAssignments['s'+c.session].panels[t.owner]}${t.released?' — terminé, en attente du tuteur':''}.`;}
-export function stopTutorTurn(){viewer(0,false);cfg=null;roster=[];startAttempt="";}
+export function stopTutorTurn(){watchLog(0);viewer(0,false);cfg=null;roster=[];startAttempt="";}
 export function syncTutorTurn(c,m){
  if(!$('turnTake'))return;cfg=c;roster=m;const t=active(c), sequence=ready(c)?order(c):[], edit=t?.owner==='tutor'&&!t.released;
  const valid=ready(c)&&ids.every(x=>m.some(y=>y.uid===c.captains[x]&&y.team===x));
  $('diagramSetup').hidden=!(c.phase===8&&c.phaseSession===c.session);
+ watchLog(t?c.session:0);renderLog();
  diagramPermission(edit,t?.token);$('diagramHost').hidden=!edit;
  viewer(c.session,!!t&&!edit);
  if(edit&&!busy)diagramAutoOpen();
@@ -42,3 +43,7 @@ async function viewXml(xml,g){try{const bytes=new TextEncoder().encode(encodeURI
 function viewer(n,enabled){const key=enabled?String(n):'';if(key===viewKey)return;viewKey=key;viewStop?.();viewStop=null;viewGeneration++;$('mapViewer').replaceChildren();if(!enabled)return;viewStop=onSnapshot(doc(db,'conceptMaps','s'+n),s=>{const g=++viewGeneration;if(s.exists())viewXml(s.data().xml,g);else $('mapViewer').textContent='En attente de la première sauvegarde du tuteur.';},e=>{$('mapViewer').textContent=e.message;});}
 export function syncStudentTurn(uid,m,c){if(!$('studentDiagram'))return;studentUid=uid;studentMember=m;cfg=c;const t=active(c),visible=!!uid&&!!t&&ids.includes(m?.team),edit=visible&&t.owner===m.team&&!t.released&&c.captains[m.team]===uid;$('studentDiagram').hidden=!visible;diagramPermission(edit,t?.token);if(!visible){viewer(0,false);if(!uid)clearDiagrams();return;}diagramSession(c.session);$('studentTurnStatus').textContent=describe(c,t)+(edit?' Vous êtes le capitaine actif.':' Lecture seule.');$('diagramHost').hidden=!edit;$('turnRelease').hidden=!edit;$('turnRelease').disabled=busy;viewer(c.session,!edit);if(edit&&!busy)diagramAutoOpen();}
 if($('turnRelease'))$('turnRelease').onclick=async()=>{if(busy)return;busy=true;const t=active(cfg),uid=studentUid,team=studentMember?.team;try{if(!t||t.owner!==team||cfg.captains[team]!==uid)throw Error('Tour non autorisé');if(!confirm('Terminer votre tour ? Validez le texte de chaque boîte avant de continuer.'))return;if(!await diagramFinish())return;await runTransaction(db,async tx=>{const c=(await tx.get(settings)).data();if(c.diagramTurn?.token!==t.token||c.diagramTurn.released||c.captains[team]!==uid)throw Error('Tour modifié');tx.update(settings,{'diagramTurn.released':true});});$('studentTurnNotice').textContent='Tour terminé. Le tuteur peut attribuer la main.';}catch(e){$('studentTurnNotice').textContent=e.message;}finally{busy=false;syncStudentTurn(studentUid,studentMember,cfg);}};
+
+let logStop=null,logSession=0,logData=null,logError='',logGeneration=0;
+function renderLog(){const el=$('diagramLogRows');if(!el)return;el.replaceChildren();if(logError){el.textContent=logError;return;}const entries=Object.values(logData||{}).filter(e=>e?.at?.toDate&&Number.isInteger(e.revision)).sort((a,b)=>b.revision-a.revision).slice(0,4);if(!entries.length){el.textContent=logSession?'Aucune sauvegarde journalisée pour cette séance.':'En attente de l’activation de la carte.';return;}for(const e of entries){const row=document.createElement('div');row.style.cssText='display:grid;grid-template-columns:minmax(145px,auto) 1fr auto;gap:12px;padding:3px 0;font-variant-numeric:tabular-nums';const name=e.tutor?'Tuteur':roster.find(m=>m.uid===e.uid)?.name||'Étudiant (nom indisponible)';for(const value of [e.at.toDate().toLocaleString('fr-CA',{timeZone:'America/Toronto',hour12:false}),name,'Rév. '+e.revision]){const span=document.createElement('span');span.textContent=value;row.append(span);}el.append(row);}}
+function watchLog(n){if(n===logSession)return;logStop?.();logStop=null;logSession=n;logData=null;logError='';const g=++logGeneration;renderLog();if(!n)return;logStop=onSnapshot(doc(db,'conceptMapLogs','s'+n),{includeMetadataChanges:true},s=>{if(g!==logGeneration||s.metadata.hasPendingWrites||s.metadata.fromCache)return;logData=s.data()||{};logError='';renderLog();},e=>{if(g!==logGeneration)return;logError='Journal indisponible : '+e.message;renderLog();});}
