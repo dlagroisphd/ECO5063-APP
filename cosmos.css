@@ -1,0 +1,5 @@
+/* ECO5063 — identité cosmique, sans dépendance externe. */
+body { background-color:#101c2c; background-image:linear-gradient(rgba(12,21,34,.12),rgba(12,21,34,.12)),url("cosmos.webp"); background-size:cover; background-position:center; background-attachment:fixed; background-repeat:no-repeat; }
+main > section, #dashboard > section, #archives > section, .workArchiveGrid > section { background-color:rgba(27,43,60,.94); }
+@media (max-width:800px) { body { background-attachment:scroll; } }
+@media print { body { background:white !important; } }
