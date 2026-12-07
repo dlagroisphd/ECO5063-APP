@@ -4,7 +4,7 @@ const parse = xml => {
  if(d.querySelector('parsererror'))throw Error('XML Draw.io invalide.');
  return d;
 };
-async function graph(xml){
+export async function graph(xml){
  const d=parse(xml);let model=d.documentElement;
  if(model.localName==='mxfile'){
   const pages=[...model.children].filter(x=>x.localName==='diagram');
