@@ -1,5 +1,5 @@
 import {auth,db} from './common.js';
-import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=66quinquies4fix7';
+import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=66continuity1';
 import {locked,ids} from './assignments.js?v=66bis-revised2';
 import {doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const $=id=>document.getElementById(id), settings=doc(db,'settings','current');
@@ -32,9 +32,9 @@ async function change(kind,team){if(busy||!cfg)return;busy=true;const old=active
  if((kind==='take'||kind==='give')&&ids.includes(old?.owner)&&!old.released&&!confirm('Transfert forcé : le capitaine peut avoir des modifications non sauvegardées. Continuer ?'))return;
  await runTransaction(db,async tx=>{const c=(await tx.get(settings)).data(),t=active(c);if(!ready(c)||c.session!==session||!sameTurn(t,old))throw Error('État du tour modifié. Réessayez.');let owner,index=t?.index??-1,resumeTeam=null;
  if(kind==='start'){if(t)throw Error('Carte déjà ouverte');owner='tutor';}
- else if(kind==='give'){if(!t||t.owner==='closed'||!ids.includes(team)||(t.owner===team&&!t.released))throw Error('Tour non autorisé');const member=await tx.get(doc(db,'members',c.captains[team]));if(!member.exists()||member.data().team!==team)throw Error('Capitaine non valide');owner=team;index=order(c).indexOf(team);}
+ else if(kind==='give'){const map=await tx.get(doc(db,'conceptMaps','s'+session));if(!map.exists())throw Error('Attendez la première sauvegarde de la carte cumulative avant de céder la main.');if(!t||t.owner==='closed'||!ids.includes(team)||(t.owner===team&&!t.released))throw Error('Tour non autorisé');const member=await tx.get(doc(db,'members',c.captains[team]));if(!member.exists()||member.data().team!==team)throw Error('Capitaine non valide');owner=team;index=order(c).indexOf(team);}
  else if(kind==='take'){if(!t||t.owner==='tutor')throw Error('Carte non ouverte ou déjà au tuteur');owner='tutor';}
- else{if(!t||(t.owner!=='tutor'&&!t.released))throw Error('Tour non terminé');owner='closed';}
+ else{const map=await tx.get(doc(db,'conceptMaps','s'+session));if(!map.exists())throw Error('Carte non initialisée.');if(!t||(t.owner!=='tutor'&&!t.released))throw Error('Tour non terminé');owner='closed';}
  tx.update(settings,{diagramTurn:{session,owner,index,token:crypto.randomUUID(),released:false,resumeTeam}});});$('turnNotice').textContent='';
  }catch(e){$('turnNotice').textContent=e.message;}finally{busy=false;if(cfg)syncTutorTurn(cfg,roster);}}
 if($('turnTake')){ $('turnRetry').onclick=()=>{startAttempt=String(cfg.session);change('start');};for(const [id,k] of [['turnTake','take'],['turnEnd','end']])$(id).onclick=()=>change(k);for(let i=0;i<3;i++)$('turnTeam'+i).onclick=()=>{if(cfg&&ready(cfg))change('give',order(cfg)[i]);};}
