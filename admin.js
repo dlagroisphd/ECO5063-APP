@@ -1,4 +1,4 @@
-import {syncSummary} from './shared-summary.js?v=316';
+import {syncSummary} from './shared-summary.js?v=3161';
 import {syncTutorTurn,stopTutorTurn} from "./diagram-turn.js?v=66protect2";
 import {diagramSession,clearDiagrams,diagramHasDraft} from './diagram-admin.js?v=66protect2';
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
