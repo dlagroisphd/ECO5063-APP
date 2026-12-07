@@ -36,7 +36,7 @@ service cloud.firestore {
   }
   match /conceptMaps/{session} {
    allow delete: if admin() && session in ['s1','s2','s3'];
-   allow get: if admin() || (registeredStudent() && (mapVisible(session) || historicalMapVisible(session)));
+   allow get: if admin() || (registeredStudent() && mapVisible(session));
    function validMap(){return mapWriter(session) && session in ['s1','s2','s3'] && request.resource.data.keys().hasOnly(['xml','revision','at']) && request.resource.data.xml is string && request.resource.data.xml.size() <= 800000 && request.resource.data.revision is int && request.resource.data.at == request.time && matchingLog(session,request.resource.data.revision) && get(/databases/$(database)/documents/settings/current).data.get('resetting',false)==false;}
    allow create: if validMap() && request.resource.data.revision == 1;
    allow update: if validMap() && request.resource.data.revision == resource.data.revision + 1;
@@ -44,7 +44,6 @@ service cloud.firestore {
   match /admins/{uid}{allow get: if signed() && request.auth.uid==uid;}
   match /allowed/{uid}{allow get: if signed() && request.auth.uid==uid;}
   function mapVisible(session){let c=get(/databases/$(database)/documents/settings/current).data;let t=c.get('diagramTurn',{});return t is map && c.get('resetting',false)==false && c.teamsLocked==true && c.phase==8 && c.phaseSession==c.session && t.get('session',0)==c.session && session=='s'+string(c.session);}
-  function historicalMapVisible(session){let c=get(/databases/$(database)/documents/settings/current).data;return c.get('resetting',false)==false && c.teamsLocked==true && c.phase==8 && c.phaseSession==c.session && get(memberPath()).data.team in ['1','2','3'] && ((session=='s1' && c.session in [2,3]) || (session=='s2' && c.session==3));}
   function mapWriter(session){let c=get(/databases/$(database)/documents/settings/current).data;let t=c.get('diagramTurn',{});return mapVisible(session) && t.get('released',false)==false && ((admin() && t.owner=='tutor') || (registeredStudent() && get(memberPath()).data.team==t.owner && c.captains.get(t.owner,'')==request.auth.uid));}
   match /settings/current {allow read: if admin() || student(); allow write: if admin();
    allow update: if registeredStudent() && resource.data.diagramTurn is map && mapWriter('s'+string(resource.data.session)) && resource.data.diagramTurn.owner!='tutor' && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['diagramTurn']) && request.resource.data.diagramTurn.diff(resource.data.diagramTurn).affectedKeys().hasOnly(['released']) && request.resource.data.diagramTurn.released==true;
