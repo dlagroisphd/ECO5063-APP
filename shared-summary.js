@@ -1,5 +1,5 @@
 import {locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
-import {sessions} from './session-map.js?v=65bis';
+import {sessions} from './session-map.js?v=3162';
 import {auth,db,$} from './common.js';
 import {doc,onSnapshot,getDocFromServer} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 import {showRich} from './rich-editor.js?v=57quater';

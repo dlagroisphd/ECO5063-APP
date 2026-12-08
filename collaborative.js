@@ -2,7 +2,7 @@ import {assignment,validAssignment,locked,panel,label,ids} from './assignments.j
 import {attachPresence} from './presence-student.js?v=61bis5';
 import {merge} from './merge.js?v=60';
 import {editor,showRich,typeset} from './rich-editor.js?v=57quater';
-import {sessions} from './session-map.js?v=65bis';
+import {sessions} from './session-map.js?v=3162';
 import {auth,db,$} from './common.js';
 import {doc,onSnapshot,getDocFromServer,runTransaction,serverTimestamp} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const root=$('collaborative'), body=$('collabBody'), status=$('collabStatus'), open=$('collabOpen');

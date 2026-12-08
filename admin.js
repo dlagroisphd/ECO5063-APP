@@ -1,4 +1,4 @@
-import {syncSummary} from './shared-summary.js?v=3161';
+import {syncSummary} from './shared-summary.js?v=3162';
 import {syncTutorTurn,stopTutorTurn} from "./diagram-turn.js?v=66protect2";
 import {diagramSession,clearDiagrams,diagramHasDraft} from './diagram-admin.js?v=66protect2';
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
@@ -81,7 +81,7 @@ liveButton.onclick=async()=>{
  }
 };
 
-import {sessions} from './session-map.js?v=65bis';
+import {sessions} from './session-map.js?v=3162';
 let assignDraft=null,assignBusy=false,assignSignature='',assignNotice='';
 function renderAssignments(){const s=Number(config.session),a=assignment(config,s),sig=JSON.stringify([s,a]);if(sig!==assignSignature){if(assignSessionShown!==s){assignNotice='';assignSessionShown=s;}assignSignature=sig;assignDraft={...(a?.panels||{})};}const root=$('assignRows');root.replaceChildren();for(const t of ids){const l=document.createElement('label');l.textContent='Équipe '+t;const sel=document.createElement('select');sel.add(new Option('Non attribué',''));sessions[s].questions.forEach((q,i)=>sel.add(new Option(q.label,String((s-1)*3+i+1))));sel.value=String(assignDraft?.[t]||'');sel.disabled=assignBusy||!config.teamsLocked||config.resetting||a?.locked===true;sel.onchange=()=>{assignNotice='';assignDraft[t]=Number(sel.value);renderAssignments();};l.append(sel);root.append(l);}const valid=validAssignment({panels:assignDraft},s);$('assignSessionLabel').textContent='Séance '+s+' — définie dans Configuration';$('assignStatus').textContent=assignBusy?'Enregistrement en cours…':assignNotice|| (a?.locked?'Attributions verrouillées.':valid?'Attribution valide.':'Attribuez trois panneaux distincts.');$('assignSave').disabled=assignBusy||!config.teamsLocked||config.resetting||a?.locked===true||!valid;$('assignRandom').disabled=assignBusy||!config.teamsLocked||config.resetting||a?.locked===true;$('assignUnlock').disabled=assignBusy||!a?.locked;}
 let assignSessionShown=null;
