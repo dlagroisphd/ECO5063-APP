@@ -1,6 +1,6 @@
 import {syncDiagramPdf} from './diagram-pdf.js?v=66pdf1';
 import {auth,db} from './common.js';
-import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=66protect2';
+import {diagramSession,diagramPermission,diagramAutoOpen,diagramFinish,diagramOpenNow,diagramHasDraft,clearDiagrams} from './diagram-admin.js?v=3163';
 import {locked,ids} from './assignments.js?v=66bis-revised2';
 import {doc,onSnapshot,runTransaction} from 'https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js';
 const $=id=>document.getElementById(id), settings=doc(db,'settings','current');

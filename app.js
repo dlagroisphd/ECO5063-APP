@@ -1,5 +1,5 @@
 import {syncSummary} from './shared-summary.js?v=3162';
-import {syncStudentTurn} from "./diagram-turn.js?v=66protect2";
+import {syncStudentTurn} from "./diagram-turn.js?v=3163";
 import {assignment,validAssignment,locked,panel,label,ids} from './assignments.js?v=66bis-revised2';
 import {syncCollaborative} from './collaborative.js?v=3162';
 import {renderPhases,archiveAccess,archiveMessage} from './phases.js?v=66bis-revised2';

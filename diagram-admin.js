@@ -13,6 +13,32 @@ export const diagramOpenNow=()=>!!frame;
 export async function diagramFinish(){if(frame)return guardedSave(true);return !diagramHasDraft();}
 let session=0,frame=null,loaded=false,initial='',timer=null,generation=0;
 let capture=null, requestId=0, actionBusy=false;
+let initPending=false;
+// Wait for the actual iframe viewport, not merely the visibility of its host.
+async function waitViewport(token, target){
+ let previous='', stable=0;
+ while(token===generation && frame===target && writable){
+  await new Promise(resolve=>setTimeout(resolve,100));
+  if(token!==generation || frame!==target || !writable)return false;
+  const r=target.getBoundingClientRect();
+  const visible=target.getClientRects().length>0 && r.width>=240 && r.height>=240 && document.visibilityState==='visible';
+  const key=visible?`${Math.round(r.width)}:${Math.round(r.height)}`:'';
+  stable=key && key===previous?stable+1:0;previous=key;
+  if(stable>=3)return true;
+ }
+ return false;
+}
+async function initializeView(){
+ if(initPending||loaded||!frame)return;
+ initPending=true;const token=generation,target=frame;
+ try{
+  if(!await waitViewport(token,target))return;
+  if(token!==generation||frame!==target||!writable)return;
+  send({action:'load',xml:initial,autosave:1});loaded=true;clearTimeout(timer);controls();
+  status(guard?'Concepts antérieurs protégés — nouveaux liens autorisés. Sauvegarde automatique après 2 secondes.':'Éditeur connecté — sauvegarde automatique du texte validé après 2 secondes.');
+  if(!(revisions.get(session)||0))persist(session,true);
+ }finally{if(token===generation)initPending=false;}
+}
 const drafts=new Map(), revisions=new Map(), saved=new Map(), pending=new Map(), delays=new Map();
 const ref=n=>doc(db,'conceptMaps','s'+n);
 const dirty=n=>drafts.has(n)&&drafts.get(n)!==saved.get(n);
@@ -32,7 +58,7 @@ async function persist(n,manual=false){
 const status=t=>$('diagramStatus').textContent=t;
 export const diagramHasDraft=()=>[...drafts.keys()].some(dirty)||pending.size>0||!!frame;
 function controls(){ $('diagramOpen').disabled=!writable||!session||!!frame; $('diagramClose').disabled=!frame; $('diagramFull').disabled=!loaded; $('diagramDownload').disabled=!drafts.has(session); $('diagramClose').disabled=!frame||(!!capture||actionBusy); $('diagramDownload').disabled=(!!capture||actionBusy)||!drafts.has(session); }
-function close(){if(capture){clearTimeout(capture.timeout);capture.reject(Error('Éditeur fermé avant réception du XML.'));capture=null;}generation++;guard=null;clearTimeout(timer);frame?.remove();frame=null;loaded=false;initial='';controls();}
+function close(){if(capture){clearTimeout(capture.timeout);capture.reject(Error('Éditeur fermé avant réception du XML.'));capture=null;}generation++;initPending=false;guard=null;clearTimeout(timer);frame?.remove();frame=null;loaded=false;initial='';controls();}
 export function clearDiagrams(){close();for(const t of delays.values())clearTimeout(t);delays.clear();drafts.clear();saved.clear();revisions.clear();session=0;writable=false;lease=null;autoKey=null;controls();status('');$('diagramSession').textContent='';}
 export function diagramSession(n){n=Number(n);if(!templates[n]||n===session)return;const old=session;if(old&&dirty(old))persist(old);close();session=n;$('diagramSession').textContent=`Séance ${n} — ${n===1?'gabarit initial':'carte cumulative'}`;status(drafts.has(n)?'Diagramme local disponible.':'Gabarit prêt à ouvrir.');controls();}
 function validXml(xml){if(typeof xml!=='string'||xml.length>5000000)return false;const d=new DOMParser().parseFromString(xml,'application/xml');return !d.querySelector('parsererror')&&['mxfile','mxGraphModel'].includes(d.documentElement.localName);}
@@ -40,7 +66,7 @@ function captureXml(){if(!loaded||!frame)return Promise.reject(Error('Éditeur n
 async function saveCurrent(){const n=session;try{await captureXml();if(n!==session)return false;return await persist(n,true);}catch(e){if(n===session)status('Échec : '+e.message);return false;}}
 function send(message){frame?.contentWindow?.postMessage(JSON.stringify(message),origin);}
 $('diagramOpen').onclick=async()=>{if(frame||!session||!writable)return;const token=++generation,n=session;$('diagramOpen').hidden=true;$('diagramOpen').disabled=true;status('Chargement du gabarit…');try{let xml=drafts.get(n);if(!dirty(n)||captain&&n>1){if(dirty(n))throw Error("Brouillon local non sauvegardé : téléchargez-le avant de recharger.");const snap=await getDocFromServer(ref(n));if(token!==generation||!writable)return;revisions.set(n,snap.data()?.revision||0);xml=snap.data()?.xml; if(xml){drafts.set(n,xml);saved.set(n,xml);}else{drafts.delete(n);saved.delete(n);}}if(!xml){const r=await fetch(new URL('diagram-templates/'+templates[n],import.meta.url));if(!r.ok)throw Error('Gabarit inaccessible : '+r.status);xml=await r.text();if(n>1){const previous=await getDocFromServer(ref(n-1));if(!previous.exists()||!previous.data()?.xml)throw Error('Carte de la séance '+(n-1)+' absente. Enregistrez-la avant de poursuivre.');xml=await extendDiagram(previous.data().xml,xml,n);}}if(token!==generation||!writable)return;if(new TextEncoder().encode(xml).length>800000)throw Error('Carte cumulative trop volumineuse (800 ko).');if(!validXml(xml))throw Error('Gabarit XML invalide.');if(captain&&n>1){const previous=await getDocFromServer(ref(n-1));if(!previous.data()?.xml)throw Error("Carte précédente absente : protection impossible.");const g=await protection(previous.data().xml,xml);if(token!==generation||!writable)return;guard=g;xml=g.xml;}initial=xml;drafts.set(n,xml);saved.set(n,xml);frame=document.createElement('iframe');frame.className='diagramFrame';frame.title='Éditeur Draw.io — séance '+n;frame.src=origin+'/?embed=1&proto=json&spin=1&libraries=1&lang=fr&saveAndExit=0&noExitBtn=1';$('diagramMount').append(frame);controls();status('Connexion à diagrams.net…');timer=setTimeout(()=>{if(!loaded&&token===generation){close();status('Éditeur inaccessible ou bloqué. Réessayez.');$('diagramOpen').hidden=false;}},30000);}catch(e){if(token===generation){close();status(e.message);$("diagramOpen").hidden=false;}}};
-window.addEventListener('message',e=>{if(!writable||e.origin!==origin||!frame||e.source!==frame.contentWindow)return;let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch{return;}if(!m)return;if(m.event==='init'&&!loaded){send({action:'load',xml:initial,autosave:1});loaded=true;clearTimeout(timer);controls();status(guard?'Concepts antérieurs protégés — nouveaux liens autorisés. Sauvegarde automatique après 2 secondes.':'Éditeur connecté — sauvegarde automatique du texte validé après 2 secondes.');if(!(revisions.get(session)||0))persist(session,true);}else if(loaded&&m.event==='export'&&capture){if(m.message?.requestId!==capture.id)return;const c=capture;capture=null;clearTimeout(c.timeout);const xml=validXml(m.xml)?m.xml:validXml(m.data)?m.data:null;if(xml){drafts.set(session,xml);c.resolve(xml);}else c.reject(Error('Réponse XML invalide.'));controls();}else if(loaded&&(m.event==='autosave'||m.event==='save')){if(!validXml(m.xml)){status('Brouillon XML invalide ou trop volumineux ; copie précédente conservée.');return;}drafts.set(session,m.xml);controls();status(dirty(session)?'Modifications en attente de sauvegarde…':'Diagramme à jour.');if(m.event==='save')persist(session,true);else if(dirty(session))schedule(session);}});
+window.addEventListener('message',e=>{if(!writable||e.origin!==origin||!frame||e.source!==frame.contentWindow)return;let m;try{m=typeof e.data==='string'?JSON.parse(e.data):e.data;}catch{return;}if(!m)return;if(m.event==='init'&&!loaded){initializeView();}else if(loaded&&m.event==='export'&&capture){if(m.message?.requestId!==capture.id)return;const c=capture;capture=null;clearTimeout(c.timeout);const xml=validXml(m.xml)?m.xml:validXml(m.data)?m.data:null;if(xml){drafts.set(session,xml);c.resolve(xml);}else c.reject(Error('Réponse XML invalide.'));controls();}else if(loaded&&(m.event==='autosave'||m.event==='save')){if(!validXml(m.xml)){status('Brouillon XML invalide ou trop volumineux ; copie précédente conservée.');return;}drafts.set(session,m.xml);controls();status(dirty(session)?'Modifications en attente de sauvegarde…':'Diagramme à jour.');if(m.event==='save')persist(session,true);else if(dirty(session))schedule(session);}});
 async function guardedSave(closeAfter=false){
  if(actionBusy||!loaded)return false;
  const n=session, token=generation;actionBusy=true;controls();
